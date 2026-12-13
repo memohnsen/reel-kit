@@ -1,0 +1,190 @@
+# reel-kit
+
+A standalone kit for the daily Atlas and MeetCal vertical reels, built on
+[fframes](https://github.com/dmtrKovalenko/fframes) 1.4.0 (CPU backend, MIT).
+The kit owns the frame and the plumbing: canvas, hook, capture frames, end card,
+safe zones, audio, export, cover, lint and ledger. Each reel supplies one crafted
+**centerpiece** from a growing library, remixed through its parameters.
+
+```
+brands/<brand>/      tokens.json (the single source of every colour, font and size), fonts, logo, icons
+crates/reelkit/      the library: components/, centerpieces/, manifest, lint, pipeline
+crates/reelkit-cli/  the `reel` binary
+audio/royalty-free/  licensed tracks + LICENSES.md (one `## Track:` entry per usable file)
+ledger/<brand>.jsonl one JSON row per finished reel, newest last
+lint/                athlete-names.deny.txt
+specs/               demo specs (one per centerpiece) and the fake demo capture
+samples/             the two acceptance reels: specs, covers and sidecars (the .mp4s are gitignored)
+scripts/             render-demos.sh, reference-mux.sh (the original recipe)
+```
+
+## Setup
+
+Needs Rust (stable), `ffmpeg`/`ffprobe`, ImageMagick (`magick`, for icon mip
+levels) and optionally `tesseract` (OCR of captures).
+
+```bash
+cd ~/reel-kit
+cargo build --release          # first build compiles ffmpeg-sys for fframes: ~5 min
+export PATH="$PWD/target/release:$PATH"
+reel selftest                  # ~1 min; proves the lint catches every guardrail
+```
+
+`Cargo.lock` pins fframes 1.4.0 with fframes-media 1.4.0 and svgr-macro 1.4.1, the
+set the earlier Atlas reels used. Keep it; fframes-media 1.4.4 does not compile
+against fframes 1.4.0.
+
+## A reel in 5 minutes
+
+1. Copy the closest spec: `cp specs/demo-chart-build.json specs/my-reel.json`.
+2. Edit the copy: `slug`, `hook` (setup line, then the punch line with
+   `"accent": true`), optional `beats`, `centerpiece` + `params`, `captures`,
+   `names`, `duration`, `out`.
+3. Check it in under a second, without rendering:
+   `reel check --spec specs/my-reel.json`
+4. Look at a frame (add `--safe-zones` for the red zone overlay):
+   `reel still --spec specs/my-reel.json --at 3.2`
+5. Render it: `reel render --spec specs/my-reel.json`
+
+`reel render` validates the spec, refuses an off-guardrail plan before rendering,
+renders the silent cut (1080x1920, 30 fps, CPU), encodes H.264 High yuv420p with
+faststart, picks and muxes a licensed track at -14 LUFS, exports
+`<slug>.cover.png` at 1500 ms, writes `<slug>.manifest.json` and
+`<slug>.reel.json` (`thumbnailOffset: 1500`, track, spec hash, lint result),
+lints the file and, only when lint passes, appends to `ledger/<brand>.jsonl`.
+A 10 to 12 s reel takes 20 to 50 s on the Mac mini.
+
+Without a spec file:
+
+```bash
+reel render --brand atlas --centerpiece chart-build --slug weekly-reps \
+  --hook "Twelve weeks of reps" --hook "Built up one bar at a time" \
+  --params @params.json --names none --duration 10
+```
+
+## Spec fields
+
+| Field | Meaning |
+| --- | --- |
+| `brand` | `atlas` or `meetcal` |
+| `slug` | lowercase-dash name of the files |
+| `centerpiece`, `params` | registry id and its parameters (see the header of its file) |
+| `hook` | `[{text, accent?}]`; on screen from frame 0, settled before 1.0 s. With no `accent` flags the last line takes the accent |
+| `beats` | later headlines: `[{at?, lines: [...]}]`, default every 2.8 s |
+| `captures` | `[{id, path, crop?, role}]`; params refer to them as `capture:<id>` |
+| `names` | required: `none`, `demo` or `blurred` (`real` is refused) |
+| `duration` | seconds (lint: ERROR at 20 s, WARN outside 7 to 15 s) |
+| `track`, `trackStart` | a track id from `reel tracks` (default: auto pick) and its start offset |
+| `audioFile` | Maddisen's own track or voice instead of the library |
+| `out` | output folder, relative to the spec |
+| `format` | text for the ledger's format column (default: the centerpiece summary) |
+| `demoData` | true when any number on screen is invented |
+| `endCard` | drafts only: `false` drops the end card, which lint then refuses |
+
+Media references in params: `brand:<path>` (under `brands/<brand>/`), `kit:<path>`,
+`capture:<id>`, or a path relative to the spec. Images and videos both work.
+
+## Commands
+
+```
+reel render --spec <file> [--track id] [--audio-file f] [--out dir] [--ledger-dir dir]
+            [--no-ledger] [--force-ledger] [--allow-repeat-centerpiece] [--threads n]
+reel check --spec <file>               validate + manifest lint, no rendering
+reel still --spec <file> --at <s> [--safe-zones]
+reel lint <file.mp4> --brand atlas|meetcal [--spec f] [--new]
+reel centerpieces
+reel tracks
+reel new-centerpiece <id> [--brand atlas|meetcal]
+reel selftest
+scripts/render-demos.sh                every demo spec, against a scratch ledger
+```
+
+## Centerpieces
+
+| id | what it does |
+| --- | --- |
+| `logo-snap` | the connector reel's "depth fall into the board": icons fall far to near through dim parallax copies, squash-land on tiles, each landing grows its tile and spills the chart outward |
+| `chart-build` | a chart tile grows from an anchor, draws outward (line, bars, stacked, hbars), lands a highlight; optional count-up stat tiles |
+| `number-countup` | MeetCal data-highlight: big tabular numbers count up with coral labels, 1 to 3 per beat, progress line |
+| `calendar-fill` | month or N-week grid; meet or training days fill in a wave; highlighted date; running count |
+| `meet-cards-stack` | real capture crops stack in with depth; a highlight border sweeps to the key row |
+| `countup-calendar` | composite: the count climbs in step with the calendar filling below it |
+
+Every centerpiece file starts with a "How to remix" section listing the
+parameters that change its look. Lint refuses a centerpiece used in either of
+the brand's last two ledger rows (`--allow-repeat-centerpiece` overrides it
+loudly and records the override).
+
+## Adding a centerpiece
+
+```bash
+reel new-centerpiece ring-sweep --brand meetcal
+```
+
+That writes `crates/reelkit/src/centerpieces/ring_sweep.rs` (a working template
+implementing the `Centerpiece` trait, with `INFO` and the remix header), adds
+`pub mod ring_sweep;` and `ring_sweep::INFO,` to `centerpieces/mod.rs`, and writes
+`specs/demo-ring-sweep.json`. Then:
+
+1. Write the motion in `nodes()`: it is pure (time in, nodes out, no I/O).
+   Build nodes with `display::{RectNode, text, tabular_text, ImageNode, PathBuilder}`
+   and group them with `Node::group(..).transform(..).opacity(..).clip(..)`.
+   Read colours and sizes from `cx.tokens`, never literals. Use `ease::*`
+   (soft eases, critically damped springs) and `components::safezones::band_alpha`
+   for anything that travels near an edge.
+2. `cargo build --release && reel check --spec specs/demo-ring-sweep.json`
+3. `reel still ... --at <s> --safe-zones`, then `reel render` it.
+
+Nothing else changes: the harness, manifest and lint pick it up from the registry.
+
+## Adding a track
+
+Only Mixkit (Stock Music Free License) or Pixabay Music (Pixabay Content
+License). Download it into `audio/royalty-free/` as `mixkit-<id>-<title>.mp3`
+or `pixabay-<id>-<title>.mp3`, add a `## Track: mixkit-<id>` entry to
+`audio/royalty-free/LICENSES.md` with File, Title, Artist, Source, License and
+Downloaded, and check `reel tracks` shows `ok`. A track without a complete entry
+is refused. Never synthesise music or sound effects.
+
+The auto pick takes a licensed track this brand has not used in its last 3
+ledger rows, preferring the one it used longest ago. The mux follows
+`scripts/reference-mux.sh`: trim to the video, 0.08 s fade in, 0.8 s cubic fade
+out, `alimiter` at -1.5 dB, three gain passes toward -14 LUFS, video stream
+copied, AAC 192k 48 kHz stereo, faststart. If the AAC true peak lands above
+-1.5 dBTP the limiter is lowered and it runs again.
+
+## Guardrails (lint)
+
+The renderer writes a manifest from the same display list it draws, so most
+checks are exact: every string with its bounding box and time range, every text
+and shape colour, every element's bounds on every frame (rotations included,
+clips applied), the end card start and the pill's settle time. The encoded file
+is then checked with ffprobe, EBU R128 and pixel sampling (captures, icons and
+logos are excluded from the hue check using the manifest's image rects).
+
+ERROR: length 20 s or more; not 1080x1920 / 30 fps / H.264; no audio; audio not
+AAC 48 kHz; loudness outside -14 +/- 1.5 LUFS; true peak above -1.0 dBTP; hook
+not settled by 1.0 s; a hook line on a box or pill; any colour off the brand
+palette (manifest and pixels); no end card, missing logo/wordmark/pill, pill
+settled less than 1.2 s before the end, or any other text in the last 1.8 s; a
+dimmed MeetCal tile; anything in the top 250 px, bottom 400 px or right of
+x=960 (manifest bounds and pixels); a denied athlete name (manifest and OCR of
+`names: "none"` captures); `names` missing or `real`; em dashes, hashtags,
+"official", slogan lines, "lifters" on MeetCal; a centerpiece from the brand's
+last 2 reels; a frame differing from the previous by 20 or more.
+
+WARN: length outside 7 to 15 s; more than 3 lines in a beat; end card shorter
+than 1.8 s; frame difference 12 to 20; the words all, every, first, only, most;
+a track from the brand's last 3 reels. Every report also reminds you to check
+captures for USAW, WSO and host logos by eye.
+
+## Brand rules the components enforce
+
+- Atlas: canvas #080808, nothing behind it; IBM Plex Sans 400/600/700 only;
+  accent #7ea6f5 only (charts too); end card = logo, "Atlas", "Open Atlas" pill.
+- MeetCal: ink #0C0B10 with one faint static coral glow near the top; Inter 800 at
+  -0.025em only; coral #FA7275 (deep coral #E4484D only as the pill gradient end);
+  end card = full-brightness white logo tile (spring pop) and "meetcal.app" pill.
+- Captures are real app frames only; the kit never draws app screens, stick
+  figures or lifters. MeetCal captures span the content width (about x 100 to 930,
+  no bezel) because nothing may sit right of x=960.
