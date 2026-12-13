@@ -6,3 +6,10 @@
 *.silent.mp4
 /samples/**/*.mp4
 /samples/**/*.manifest.json
+# Not redistributable, so never committed: Mixkit's licence forbids sharing the
+# raw track files, and the connector icons are third-party store icons.
+# LICENSES.md and connectors/SOURCES.md say where to download each one.
+/audio/royalty-free/*.mp3
+/brands/atlas/connectors/*.png
+/brands/atlas/connectors/raw/
+/samples/**/*.cover.png

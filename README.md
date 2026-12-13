@@ -14,7 +14,7 @@ audio/royalty-free/  licensed tracks + LICENSES.md (one `## Track:` entry per us
 ledger/<brand>.jsonl one JSON row per finished reel, newest last
 lint/                athlete-names.deny.txt
 specs/               demo specs (one per centerpiece) and the fake demo capture
-samples/             the two acceptance reels: specs, covers and sidecars (the .mp4s are gitignored)
+samples/             the two acceptance reels: specs and sidecars (the .mp4s and covers are gitignored)
 scripts/             render-demos.sh, reference-mux.sh (the original recipe)
 ```
 
@@ -33,6 +33,23 @@ reel selftest                  # ~1 min; proves the lint catches every guardrail
 `Cargo.lock` pins fframes 1.4.0 with fframes-media 1.4.0 and svgr-macro 1.4.1, the
 set the earlier Atlas reels used. Keep it; fframes-media 1.4.4 does not compile
 against fframes 1.4.0.
+
+## Files you download yourself
+
+Two kinds of files are not in this repository, because their licences do not allow
+redistributing them. Put them back in place before rendering:
+
+- **Tracks** in `audio/royalty-free/`: Mixkit's licence forbids sharing the raw
+  files. Every entry in `audio/royalty-free/LICENSES.md` names its file and its
+  Mixkit page; download each track and save it under the listed `File:` name.
+  `reel tracks` shows which ones are present and licensed.
+- **Connector icons** in `brands/atlas/connectors/` (`oura.png`, `apple-health.png`,
+  `health-connect.png`, `samsung-health.png`): third-party store icons.
+  `connectors/SOURCES.md` lists each store listing and the one edit allowed (the
+  22.37% rounded mask, 512 px). Only the logo-snap specs need them.
+
+Everything else (fonts under the SIL OFL, the Atlas and MeetCal marks, specs,
+code) is here. Rendered reels and covers are never committed.
 
 ## A reel in 5 minutes
 

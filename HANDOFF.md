@@ -1,7 +1,7 @@
 # Handoff: reel-kit (Dec 12 2026)
 
-Local git repo at `~/reel-kit`, no remote. Nothing was posted, scheduled,
-uploaded or sent, and atlas-rn and the MeetCal repos were not modified.
+Git repo at `~/reel-kit`, public at github.com/memohnsen/reel-kit (code, specs
+and docs only). No reel was posted, scheduled, uploaded or sent, and atlas-rn and the MeetCal repos were not modified.
 
 ## Commands
 
@@ -28,7 +28,7 @@ cargo test --release            # 13 tests, including the spec-level selftest
 | 4 | Five seed centerpieces + demo specs | all six registered (five seeds + the countup-calendar composite), each with a demo spec that renders and passes |
 | 5 | Lint catches failures | `reel selftest`: 17 spec cases (too long, wrong accent, missing end card, bottom zone, right edge, repeated centerpiece, undeclared names, real names, denied name, em dash, hashtag, slogan, "official", "lifters", unknown centerpiece, superlative WARN, good baseline) and 6 synthetic bad videos (21 s, no audio, hard cut, pixels in the bottom 400 px, green pixels, wrong size) |
 | 6 | Ledger seeded, render appends, repeat refused | seeded from the format logs; samples appended; the selftest renders a demo twice against a scratch ledger and the second run is refused (`centerpiece-repeat`) before rendering |
-| 7 | Local commits, renders gitignored | done (`.mp4`, manifests, `.work/`, `out/`, `.cache/` ignored; covers, specs and sidecars committed) |
+| 7 | Commits, renders gitignored | done (`.mp4`, covers, manifests, `.work/`, `out/`, `.cache/` ignored; specs and sidecars committed). Published at github.com/memohnsen/reel-kit (public) without the Mixkit mp3s or the store icons; see README, "Files you download yourself" |
 
 ## The connector centerpiece (logo-snap)
 
@@ -69,12 +69,9 @@ demo spec. A track needs a download from Mixkit or Pixabay Music and a complete
 
 ## Things to know, and what I could not do
 
-- **The two sample rows are in the real ledgers** (they are the last line of
-  each file, with note "demo data; not a posted reel"), because the brief asks a
-  successful render to append. While they stand, the next Atlas reel cannot use
-  logo-snap and the next MeetCal reel cannot use countup-calendar, and tracks
-  mixkit-1048 (Atlas) and mixkit-1024 (MeetCal) count as recent. Delete those
-  lines if the samples should not count.
+- **The two sample rows are no longer in the ledgers.** The renders appended
+  them, and they were later removed, so neither sample counts toward the reuse
+  or track rotation rules.
 - **Samsung Health icon**: the v5 copy was deleted with `~/reels`, so I
   re-fetched it from its Google Play listing and applied the same 22.37% rounded
   mask (alpha matches the other icons to 0.11%). The raw file and provenance are
