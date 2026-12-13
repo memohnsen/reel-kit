@@ -1,0 +1,237 @@
+{
+  "brand": "atlas",
+  "slug": "demo-device-handoff",
+  "centerpiece": "device-handoff",
+  "captures": [
+    {
+      "id": "face",
+      "path": "captures/device-handoff/w-face.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "setBefore",
+      "path": "captures/device-handoff/w-set-before.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "setLogged",
+      "path": "captures/device-handoff/w-set-logged.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "checkin",
+      "path": "captures/device-handoff/w-checkin.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "finish",
+      "path": "captures/device-handoff/w-finish.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "complete",
+      "path": "captures/device-handoff/w-complete.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "phoneBefore",
+      "path": "captures/device-handoff/p-before.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    },
+    {
+      "id": "phoneAfter",
+      "path": "captures/device-handoff/p-after.png",
+      "role": "generated stand-in marked DEMO; real reels use real app frames"
+    }
+  ],
+  "params": {
+    "screens": {
+      "face": "capture:face",
+      "setBefore": "capture:setBefore",
+      "setLogged": "capture:setLogged",
+      "checkin": "capture:checkin",
+      "finish": "capture:finish",
+      "complete": "capture:complete"
+    },
+    "watch": {
+      "home": [
+        520,
+        1070
+      ],
+      "width": 300
+    },
+    "keys": [
+      {
+        "at": 3.0,
+        "dur": 0.6,
+        "cx": 520,
+        "cy": 1050,
+        "scale": 1.25,
+        "tilt": 38,
+        "lift": 1
+      },
+      {
+        "at": 3.3,
+        "dur": 0.9,
+        "cx": 520,
+        "cy": 1010,
+        "scale": 1.75,
+        "tilt": 0,
+        "lift": 1
+      },
+      {
+        "at": 5.9,
+        "dur": 0.8,
+        "cx": 268,
+        "cy": 1060,
+        "scale": 0.92,
+        "tilt": 0,
+        "lift": 1
+      },
+      {
+        "at": 9.0,
+        "dur": 0.8,
+        "cx": 520,
+        "cy": 1070,
+        "scale": 1.6,
+        "tilt": 0,
+        "lift": 1
+      }
+    ],
+    "show": [
+      {
+        "at": 0,
+        "screen": "face"
+      },
+      {
+        "at": 3.35,
+        "screen": "setBefore"
+      },
+      {
+        "at": 4.78,
+        "screen": "setLogged",
+        "fade": 0.25
+      },
+      {
+        "at": 9.15,
+        "screen": "checkin"
+      },
+      {
+        "at": 9.7,
+        "screen": "finish"
+      },
+      {
+        "at": 10.15,
+        "screen": "complete"
+      }
+    ],
+    "pulses": [
+      4.7
+    ],
+    "caseOutAt": 5.6,
+    "phone": {
+      "before": "capture:phoneBefore",
+      "after": "capture:phoneAfter",
+      "crop": [
+        0,
+        200,
+        1320,
+        2400
+      ],
+      "rect": [
+        480,
+        700,
+        440
+      ],
+      "enterAt": 6.1,
+      "exitAt": 8.95,
+      "revealAllAt": 8.55
+    },
+    "flights": [
+      {
+        "at": 6.75,
+        "from": "setLogged",
+        "fromCrop": [
+          20,
+          150,
+          376,
+          110
+        ],
+        "toCrop": [
+          60,
+          900,
+          1200,
+          150
+        ]
+      },
+      {
+        "at": 7.35,
+        "from": "setLogged",
+        "fromCrop": [
+          20,
+          150,
+          376,
+          110
+        ],
+        "toCrop": [
+          60,
+          1100,
+          1200,
+          150
+        ]
+      },
+      {
+        "at": 7.95,
+        "from": "setLogged",
+        "fromCrop": [
+          20,
+          150,
+          376,
+          110
+        ],
+        "toCrop": [
+          60,
+          1300,
+          1200,
+          150
+        ]
+      }
+    ]
+  },
+  "hook": [
+    {
+      "text": "Logged on one device"
+    },
+    {
+      "text": "Lands on the other",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 3.0,
+      "lines": []
+    },
+    {
+      "at": 6.0,
+      "lines": [
+        {
+          "text": "Each item flies across"
+        }
+      ]
+    },
+    {
+      "at": 9.0,
+      "lines": [
+        {
+          "text": "Then the watch steps on"
+        }
+      ]
+    }
+  ],
+  "names": "none",
+  "duration": 13.2,
+  "out": "../out/demos",
+  "demoData": true,
+  "notes": "Demo spec for device-handoff. Captures are generated stand-ins marked DEMO."
+}

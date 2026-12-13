@@ -17,6 +17,7 @@ pub mod countup_calendar;
 pub mod logo_snap;
 pub mod meet_cards_stack;
 pub mod number_countup;
+pub mod device_handoff;
 
 /// What a centerpiece knows when it is built (once per reel).
 pub struct BuildCx<'a> {
@@ -70,6 +71,7 @@ pub static REGISTRY: &[CenterpieceInfo] = &[
     calendar_fill::INFO,
     meet_cards_stack::INFO,
     countup_calendar::INFO,
+    device_handoff::INFO,
 ];
 
 pub fn find(id: &str) -> Option<&'static CenterpieceInfo> {

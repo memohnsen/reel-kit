@@ -126,6 +126,7 @@ scripts/render-demos.sh                every demo spec, against a scratch ledger
 | `calendar-fill` | month or N-week grid; meet or training days fill in a wave; highlighted date; running count |
 | `meet-cards-stack` | real capture crops stack in with depth; a highlight border sweeps to the key row |
 | `countup-calendar` | composite: the count climbs in step with the calendar filling below it |
+| `device-handoff` | a real watch screen lifts out of its case in 3D (perspective strips, depth slab), steps through real frames with a log pulse, then crops of each logged set fly on an arc to the phone capture and land with a bounce, revealing its after-state row by row |
 
 Every centerpiece file starts with a "How to remix" section listing the
 parameters that change its look. Lint refuses a centerpiece used in either of
