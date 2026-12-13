@@ -1,0 +1,65 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-meet-cards-stack",
+  "centerpiece": "meet-cards-stack",
+  "captures": [
+    {
+      "id": "meets",
+      "path": "captures/demo-meet-list.png",
+      "role": "meet list (fake demo capture, replace with real app frames)"
+    }
+  ],
+  "params": {
+    "capture": "capture:meets",
+    "cards": [
+      {
+        "crop": [
+          30,
+          40,
+          940,
+          220
+        ]
+      },
+      {
+        "crop": [
+          30,
+          290,
+          940,
+          220
+        ]
+      },
+      {
+        "crop": [
+          30,
+          540,
+          940,
+          220
+        ]
+      },
+      {
+        "crop": [
+          30,
+          790,
+          940,
+          220
+        ]
+      }
+    ],
+    "highlight": 3,
+    "stagger": 0.18
+  },
+  "hook": [
+    {
+      "text": "Twelve meets this month"
+    },
+    {
+      "text": "Yours is right here",
+      "accent": true
+    }
+  ],
+  "names": "demo",
+  "demoData": true,
+  "duration": 10,
+  "out": "../out/demos",
+  "notes": "Demo spec for meet-cards-stack. The capture is a generated stand-in marked DEMO; real reels use real app frames."
+}

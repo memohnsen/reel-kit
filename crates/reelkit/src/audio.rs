@@ -211,3 +211,46 @@ pub fn mux(video: &Path, track: &Path, track_start: f32, out: &Path, work: &Path
     }
     unreachable!()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kit() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    fn row(track: &str) -> LedgerRow {
+        LedgerRow {
+            date: "2026-12-12".into(),
+            slug: "t".into(),
+            brand: "atlas".into(),
+            centerpiece: "x".into(),
+            format: "x".into(),
+            track: Some(track.into()),
+            duration: None,
+            file: None,
+            repeat_override: false,
+            note: None,
+        }
+    }
+
+    #[test]
+    fn only_tracks_with_a_full_license_entry_are_usable() {
+        let tracks = list(&kit().join("audio/royalty-free")).unwrap();
+        let unlicensed: Vec<&str> = tracks.iter().filter(|t| t.license.is_none()).map(|t| t.id.as_str()).collect();
+        assert_eq!(unlicensed, vec!["wrapped-mixkit-traveling-along-94"]);
+        assert!(pick(&tracks, &[], &[], Some("wrapped-mixkit-traveling-along-94")).is_err());
+        assert_eq!(track_id("mixkit-1024-delayed-flight.mp3"), "mixkit-1024");
+        assert_eq!(track_id("pixabay-123456-some-song.mp3"), "pixabay-123456");
+    }
+
+    #[test]
+    fn auto_pick_skips_the_brands_last_three() {
+        let tracks = list(&kit().join("audio/royalty-free")).unwrap();
+        let rows = vec![row("mixkit-1024"), row("mixkit-1048"), row("mixkit-1164")];
+        let t = pick(&tracks, &rows, &rows, None).unwrap();
+        assert!(!["mixkit-1024", "mixkit-1048", "mixkit-1164"].contains(&t.id.as_str()));
+        assert!(t.license.is_some());
+    }
+}

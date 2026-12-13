@@ -1,0 +1,484 @@
+{
+  "brand": "atlas",
+  "slug": "atlas-health-connectors-sample",
+  "centerpiece": "logo-snap",
+  "format": "logo-snap: health connector icons fall far to near and squash-land on the Analytics board (kit sample, demo data)",
+  "params": {
+    "icons": [
+      {
+        "id": "oura",
+        "image": "brand:connectors/oura.png"
+      },
+      {
+        "id": "samsung-health",
+        "image": "brand:connectors/samsung-health.png"
+      },
+      {
+        "id": "apple-health",
+        "image": "brand:connectors/apple-health.png"
+      },
+      {
+        "id": "health-connect",
+        "image": "brand:connectors/health-connect.png"
+      }
+    ],
+    "heroes": [
+      {
+        "icon": "oura",
+        "start": [
+          300,
+          420
+        ],
+        "startAt": -0.4,
+        "land": [
+          316,
+          845
+        ],
+        "tile": "sleep",
+        "landAt": 3.15,
+        "tumble": -28,
+        "phase": 1.0
+      },
+      {
+        "icon": "samsung-health",
+        "start": [
+          780,
+          380
+        ],
+        "startAt": -0.2,
+        "land": [
+          744,
+          845
+        ],
+        "tile": "hrv",
+        "landAt": 3.4,
+        "tumble": 34,
+        "phase": 1.2
+      },
+      {
+        "icon": "health-connect",
+        "start": [
+          170,
+          700
+        ],
+        "startAt": -0.6,
+        "land": [
+          245,
+          1387
+        ],
+        "tile": "rhr",
+        "landAt": 3.65,
+        "tumble": -40,
+        "phase": 0.8
+      },
+      {
+        "icon": "apple-health",
+        "start": [
+          884,
+          760
+        ],
+        "startAt": -0.3,
+        "land": [
+          815,
+          1387
+        ],
+        "tile": "weight",
+        "landAt": 3.9,
+        "tumble": 26,
+        "phase": 1.1
+      }
+    ],
+    "headlineBox": [
+      100,
+      380,
+      930,
+      590
+    ],
+    "tiles": [
+      {
+        "id": "sleep",
+        "rect": [
+          110,
+          700,
+          412,
+          290
+        ],
+        "title": "Sleep Duration",
+        "unit": "hours",
+        "chart": {
+          "kind": "line",
+          "values": [
+            7.61,
+            7.81,
+            7.56,
+            7.68,
+            7.97,
+            7.64,
+            7.12,
+            7.15,
+            7.2,
+            6.76,
+            6.57,
+            7.0,
+            7.22,
+            7.05,
+            7.31,
+            7.86,
+            7.86,
+            7.56,
+            7.7,
+            7.82,
+            7.33,
+            6.9,
+            7.05,
+            7.05,
+            6.65,
+            6.7,
+            7.23,
+            7.37,
+            7.23,
+            7.58
+          ],
+          "labels": [
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ],
+          "yTicks": [
+            0,
+            2,
+            4,
+            6,
+            8
+          ]
+        }
+      },
+      {
+        "id": "hrv",
+        "rect": [
+          538,
+          700,
+          412,
+          290
+        ],
+        "title": "HRV",
+        "unit": "ms",
+        "chart": {
+          "kind": "line",
+          "values": [
+            71.4,
+            66.5,
+            67.9,
+            71.0,
+            64.3,
+            56.3,
+            57.8,
+            58.7,
+            52.4,
+            51.3,
+            59.5,
+            62.9,
+            60.5,
+            65.0,
+            72.9,
+            71.0,
+            65.2,
+            67.1,
+            67.7,
+            59.1,
+            53.3,
+            56.8,
+            57.2,
+            52.0,
+            54.6,
+            63.7,
+            65.4,
+            63.2,
+            68.7,
+            74.0
+          ],
+          "labels": [
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ],
+          "yTicks": [
+            0,
+            20,
+            40,
+            60,
+            80
+          ]
+        }
+      },
+      {
+        "id": "story",
+        "rect": [
+          110,
+          1006,
+          840,
+          252
+        ],
+        "title": "Sleep Vs Make Rate",
+        "growAt": 4.05,
+        "origin": [
+          530,
+          1132
+        ],
+        "chart": {
+          "kind": "hbars",
+          "rows": [
+            {
+              "label": "Under 6 h",
+              "value": 0.0,
+              "right": "0 Sessions"
+            },
+            {
+              "label": "6 to 7 h",
+              "value": 0.81,
+              "right": "23 Sessions · 81%"
+            },
+            {
+              "label": "7 to 8 h",
+              "value": 0.88,
+              "right": "37 Sessions · 88%"
+            },
+            {
+              "label": "8 h+",
+              "value": 0.92,
+              "right": "12 Sessions · 92%"
+            }
+          ]
+        }
+      },
+      {
+        "id": "rhr",
+        "rect": [
+          110,
+          1274,
+          269.33,
+          226
+        ],
+        "title": "Resting Heart Rate",
+        "unit": "BPM",
+        "textScale": 0.82,
+        "chart": {
+          "kind": "line",
+          "values": [
+            53.1,
+            53.6,
+            53.8,
+            51.2,
+            49.4,
+            50.4,
+            50.4,
+            48.9,
+            49.7,
+            52.5,
+            53.0,
+            52.4,
+            54.1,
+            55.7,
+            54.1,
+            52.4,
+            53.0,
+            52.5,
+            49.7,
+            48.9,
+            50.4,
+            50.4,
+            49.4,
+            51.1,
+            53.8,
+            53.6,
+            53.1,
+            54.8,
+            55.4,
+            53.0
+          ],
+          "labels": [
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ],
+          "yTicks": [
+            0,
+            15,
+            30,
+            45,
+            60
+          ]
+        }
+      },
+      {
+        "id": "steps",
+        "rect": [
+          395.33,
+          1274,
+          269.33,
+          226
+        ],
+        "title": "Steps",
+        "unit": "steps",
+        "textScale": 0.82,
+        "growAt": 4.15,
+        "origin": [
+          530,
+          1387
+        ],
+        "chart": {
+          "kind": "bars",
+          "values": [
+            11916,
+            10990,
+            10156,
+            11690,
+            11621,
+            8796,
+            7746,
+            8821,
+            7805,
+            5789,
+            6948,
+            9190,
+            8775,
+            8494,
+            11001,
+            12417,
+            10734,
+            10112,
+            11414,
+            10367,
+            7473,
+            7248,
+            8426,
+            7173,
+            5974,
+            8094,
+            10093,
+            9326,
+            9542,
+            12018
+          ],
+          "labels": [
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ],
+          "yTicks": [
+            0,
+            3500,
+            7000,
+            10500,
+            14000
+          ]
+        }
+      },
+      {
+        "id": "weight",
+        "rect": [
+          680.67,
+          1274,
+          269.33,
+          226
+        ],
+        "title": "Body Weight",
+        "unit": "kg",
+        "textScale": 0.82,
+        "chart": {
+          "kind": "line",
+          "values": [
+            81.9,
+            81.6,
+            81.6,
+            81.9,
+            81.6,
+            80.9,
+            80.8,
+            81.0,
+            80.6,
+            80.3,
+            80.8,
+            81.2,
+            81.1,
+            81.2,
+            81.9,
+            82.0,
+            81.5,
+            81.5,
+            81.7,
+            81.2,
+            80.6,
+            80.7,
+            80.9,
+            80.5,
+            80.5,
+            81.1,
+            81.4,
+            81.3,
+            81.5,
+            82.1
+          ],
+          "labels": [
+            "Sep",
+            "Oct",
+            "Nov",
+            "Dec"
+          ],
+          "yTicks": [
+            0,
+            20,
+            40,
+            60,
+            80,
+            100
+          ]
+        }
+      }
+    ]
+  },
+  "hook": [
+    {
+      "text": "Wherever they track it"
+    },
+    {
+      "text": "Connect it to Atlas",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 2.2,
+      "lines": [
+        {
+          "text": "Whatever they use"
+        },
+        {
+          "text": "Lands in your charts",
+          "accent": true
+        }
+      ]
+    },
+    {
+      "at": 4.8,
+      "lines": [
+        {
+          "text": "Sleep and HRV"
+        },
+        {
+          "text": "Beside their makes and misses",
+          "accent": true
+        }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 12,
+  "out": ".",
+  "notes": "Kit acceptance sample. Motion and timing ported from the health connectors reel v5 (Samsung Health in WHOOP's slot; Oura on Sleep, Health Connect on Resting Heart Rate per v3b). Every chart value and session count is invented demo data, not any athlete's."
+}

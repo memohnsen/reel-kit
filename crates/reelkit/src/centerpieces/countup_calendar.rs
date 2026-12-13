@@ -87,7 +87,8 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     let s = cx.stage;
     let y = p.y.unwrap_or(s[1] + cx.fonts.vmetrics(cx.tokens.font.display_weight).cap * p.size + 20.0);
     let line_y = y + p.label_size * 1.55 + 34.0;
-    let cal_rect = p.calendar_rect.unwrap_or([s[0], line_y + 10.0 - 60.0 + 40.0, s[2], s[1] + s[3] - (line_y + 10.0 - 60.0 + 40.0)]);
+    let cal_top = line_y - 10.0;
+    let cal_rect = p.calendar_rect.unwrap_or([s[0], cal_top, s[2], s[1] + s[3] - cal_top]);
     p.calendar.rect = Some(cal_rect);
     let cal = build_calendar(p.calendar.clone(), cx)?;
     Ok(Box::new(CountupCalendar { x: s[0], y, line_y, width: s[2], p, cal }))

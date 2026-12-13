@@ -1,0 +1,55 @@
+{
+  "brand": "meetcal",
+  "slug": "meetcal-march-meets-sample",
+  "centerpiece": "countup-calendar",
+  "format": "countup-calendar: meet count climbs as a March calendar fills, then the busiest Saturday is highlighted (kit sample, demo data)",
+  "params": {
+    "stat": {
+      "label": "meets in March"
+    },
+    "calendar": {
+      "month": "2027-03",
+      "weekStart": "sun",
+      "filled": {
+        "2027-03-06": 9,
+        "2027-03-13": 12,
+        "2027-03-20": 14,
+        "2027-03-27": 11,
+        "2027-03-07": 5,
+        "2027-03-14": 6,
+        "2027-03-21": 8,
+        "2027-03-28": 6,
+        "2027-03-05": 2,
+        "2027-03-12": 3,
+        "2027-03-19": 2,
+        "2027-03-26": 3,
+        "2027-03-01": 1,
+        "2027-03-10": 1,
+        "2027-03-17": 1,
+        "2027-03-24": 1
+      },
+      "highlight": {
+        "date": "2027-03-20",
+        "label": "14 meets on Saturday, Mar 20"
+      },
+      "startAt": 0.7,
+      "stagger": 0.11,
+      "fillFor": 0.45,
+      "order": "diagonal"
+    }
+  },
+  "hook": [
+    {
+      "text": "March is stacked"
+    },
+    {
+      "text": "Find your next meet",
+      "accent": true
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 11,
+  "out": ".",
+  "notes": "Kit acceptance sample. Every count is invented demo data (85 meets), not MeetCal's real calendar."
+}

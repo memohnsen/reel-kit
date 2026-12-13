@@ -1,0 +1,51 @@
+{
+  "brand": "atlas",
+  "slug": "demo-calendar-fill",
+  "centerpiece": "calendar-fill",
+  "params": {
+    "start": "2026-11-02",
+    "weeks": 4,
+    "weekStart": "mon",
+    "filled": {
+      "2026-11-02": 1,
+      "2026-11-04": 1,
+      "2026-11-06": 1,
+      "2026-11-07": 1,
+      "2026-11-09": 1,
+      "2026-11-11": 1,
+      "2026-11-13": 1,
+      "2026-11-14": 1,
+      "2026-11-16": 1,
+      "2026-11-18": 1,
+      "2026-11-20": 1,
+      "2026-11-21": 1,
+      "2026-11-23": 1,
+      "2026-11-25": 1,
+      "2026-11-27": 1,
+      "2026-11-28": 1
+    },
+    "order": "column",
+    "stagger": 0.09,
+    "count": {
+      "label": "sessions logged"
+    },
+    "highlight": {
+      "date": "2026-11-28",
+      "label": "Block done on Sat, Nov 28"
+    }
+  },
+  "hook": [
+    {
+      "text": "Four weeks of training"
+    },
+    {
+      "text": "Each session on one grid",
+      "accent": true
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 10,
+  "out": "../out/demos",
+  "notes": "Demo spec for calendar-fill as an Atlas training block (weeks mode, Monday start, column order). Demo data."
+}

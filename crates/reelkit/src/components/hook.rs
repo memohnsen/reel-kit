@@ -15,6 +15,8 @@ pub const FIRST_LINE_LEAD: f32 = 0.12;
 pub const HOOK_SETTLED_BY: f32 = 0.92;
 pub const BEAT_STAGGER: f32 = 0.18;
 pub const OUT_RISE_PX: f32 = 24.0;
+/// Later beats (not the opening hook) may shrink this far below `minSize` before wrapping.
+pub const LATER_BEAT_FLOOR: f32 = 0.875;
 
 #[derive(Clone, Debug)]
 pub struct HookLineLayout {
@@ -64,7 +66,8 @@ impl HookBlock {
             let flags = accent_flags(input);
             let mut size = h.size;
             let ls_of = |size: f32| h.letter_spacing_em * size;
-            while size > h.min_size && input.iter().any(|l| fonts.width(&l.text, size, weight, ls_of(size)) > max_w) {
+            let floor = if bi == 0 { h.min_size } else { h.min_size * LATER_BEAT_FLOOR };
+            while size > floor && input.iter().any(|l| fonts.width(&l.text, size, weight, ls_of(size)) > max_w) {
                 size -= 2.0;
             }
             let mut visual: Vec<(String, bool)> = Vec::new();

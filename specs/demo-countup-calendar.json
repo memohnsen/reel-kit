@@ -1,0 +1,53 @@
+{
+  "brand": "atlas",
+  "slug": "demo-countup-calendar",
+  "centerpiece": "countup-calendar",
+  "params": {
+    "stat": {
+      "label": "sessions this block"
+    },
+    "size": 170,
+    "calendar": {
+      "month": "2026-11",
+      "weekStart": "mon",
+      "filled": {
+        "2026-11-02": 1,
+        "2026-11-04": 1,
+        "2026-11-06": 1,
+        "2026-11-07": 1,
+        "2026-11-09": 1,
+        "2026-11-11": 1,
+        "2026-11-13": 1,
+        "2026-11-14": 1,
+        "2026-11-16": 1,
+        "2026-11-18": 1,
+        "2026-11-20": 1,
+        "2026-11-21": 2,
+        "2026-11-23": 1,
+        "2026-11-25": 1,
+        "2026-11-27": 1,
+        "2026-11-28": 1
+      },
+      "order": "row",
+      "stagger": 0.12,
+      "highlight": {
+        "date": "2026-11-21",
+        "label": "Two sessions on Sat, Nov 21"
+      }
+    }
+  },
+  "hook": [
+    {
+      "text": "November, logged"
+    },
+    {
+      "text": "Sessions add up fast",
+      "accent": true
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 11,
+  "out": "../out/demos",
+  "notes": "Atlas remix of the countup-calendar composite (row order, Monday start). Demo data."
+}

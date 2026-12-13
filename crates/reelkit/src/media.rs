@@ -172,7 +172,8 @@ impl MediaIndex {
 
 pub fn resolve_relative(p: &str, base: &Path) -> PathBuf {
     let path = PathBuf::from(p);
-    if path.is_absolute() { path } else { base.join(path) }
+    let joined = if path.is_absolute() { path } else { base.join(path) };
+    joined.components().filter(|c| !matches!(c, std::path::Component::CurDir)).collect()
 }
 
 pub fn hex_digest(bytes: &[u8]) -> String {

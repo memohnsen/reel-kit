@@ -1,0 +1,54 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-number-countup",
+  "centerpiece": "number-countup",
+  "params": {
+    "beats": [
+      {
+        "stats": [
+          {
+            "value": 3200,
+            "suffix": "+",
+            "label": "athletes on demo start lists"
+          }
+        ]
+      },
+      {
+        "stats": [
+          {
+            "value": 294,
+            "label": "meets on the demo calendar"
+          }
+        ]
+      },
+      {
+        "stats": [
+          {
+            "value": 73,
+            "label": "athletes aged 70 and older"
+          },
+          {
+            "value": 12,
+            "label": "states with a meet this week"
+          }
+        ]
+      }
+    ],
+    "firstAt": 0.9,
+    "beatGap": 2.4
+  },
+  "hook": [
+    {
+      "text": "A season in numbers"
+    },
+    {
+      "text": "Straight from MeetCal",
+      "accent": true
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 10.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for number-countup in the Masters data-highlight style. Numbers are invented."
+}

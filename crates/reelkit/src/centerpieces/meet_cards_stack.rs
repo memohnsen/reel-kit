@@ -26,6 +26,9 @@ use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, spring_crit
 use anyhow::{Result, bail};
 use serde::Deserialize;
 
+/// How far a card rises from below; capped so it never enters the bottom safe zone.
+pub const RISE_PX: f32 = 220.0;
+
 pub const INFO: CenterpieceInfo = CenterpieceInfo {
     id: "meet-cards-stack",
     brands: &[BrandId::Meetcal, BrandId::Atlas],
@@ -103,7 +106,7 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
         bail!("meet-cards-stack needs at least one card crop");
     }
     let entry = cx.media(&p.capture)?.clone();
-    let [x, mut y, w] = p.rect.unwrap_or([cx.stage[0], cx.stage[1] + 20.0, cx.stage[2]]);
+    let [x, mut y, w] = p.rect.unwrap_or([cx.stage[0], cx.stage[1] + 20.0, cx.stage[2] - 24.0]);
     if x + w > SAFE_RIGHT {
         bail!("cards reach x={} past the 960 safe edge", x + w);
     }
@@ -143,10 +146,11 @@ impl Centerpiece for MeetCardsStack {
             if shown <= 0.0 {
                 continue;
             }
+            let bottom_room = (SAFE_BOTTOM - 4.0 - (f.dest[1] + f.dest[3])).max(0.0);
             let (dx, dy) = match p.from.as_str() {
                 "above" => (0.0, -160.0 * (1.0 - k)),
                 "side" => (-180.0 * (1.0 - k), 0.0),
-                _ => (0.0, 220.0 * (1.0 - k)),
+                _ => (0.0, RISE_PX.min(bottom_room + f.dest[3] * 0.05) * (1.0 - k)),
             };
             let s = lerp(0.9, 1.0, k);
             let cxp = f.dest[0] + f.dest[2] / 2.0;

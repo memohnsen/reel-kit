@@ -15,9 +15,9 @@ use anyhow::{Context, Result};
 /// The end card owns the last this-many seconds.
 pub const END_CARD_SECONDS: f32 = 1.95;
 /// The stage starts leaving this long before the end ...
-pub const STAGE_OUT_BEFORE_END: f32 = 2.3;
+pub const STAGE_OUT_BEFORE_END: f32 = 2.6;
 /// ... and is gone after this long (before the last 1.8s begin).
-pub const STAGE_OUT_FOR: f32 = 0.45;
+pub const STAGE_OUT_FOR: f32 = 0.7;
 pub const MARK_IN_FOR: f32 = 0.4;
 pub const PILL_DELAY: f32 = 0.3;
 pub const PILL_IN_FOR: f32 = 0.3;

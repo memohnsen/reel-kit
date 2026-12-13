@@ -1,0 +1,50 @@
+{
+  "slug": "atlas-health-connectors-sample",
+  "brand": "atlas",
+  "centerpiece": "logo-snap",
+  "duration": 12.0,
+  "thumbnailOffset": 1500,
+  "track": "mixkit-1048",
+  "audioFile": null,
+  "specHash": "5afb2d137d665c5f",
+  "names": "none",
+  "demoData": true,
+  "file": "atlas-health-connectors-sample.mp4",
+  "cover": "atlas-health-connectors-sample.cover.png",
+  "manifest": "atlas-health-connectors-sample.manifest.json",
+  "lint": {
+    "pass": true,
+    "errors": 0,
+    "warnings": 0,
+    "findings": [
+      {
+        "level": "INFO",
+        "code": "logos",
+        "message": "check any logo visible in the captures by eye: no USAW, WSO or host marks"
+      },
+      {
+        "level": "INFO",
+        "code": "demo-data",
+        "message": "this reel shows invented demo numbers; do not present them as real data"
+      }
+    ],
+    "measurements": {
+      "maxFrameDiff": 3.1708493,
+      "maxFrameDiffAt": 293,
+      "integratedLufs": -14.2,
+      "truePeakDbtp": -1.9,
+      "duration": 12.0
+    }
+  },
+  "audio": {
+    "gainDb": 3.7599993,
+    "limitDb": -2.2,
+    "trackStart": 0.0,
+    "loudness": {
+      "integratedLufs": -14.2,
+      "truePeakDbtp": -1.9
+    }
+  },
+  "renderedAt": "2026-12-12",
+  "repeatOverride": false
+}

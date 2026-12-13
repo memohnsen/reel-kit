@@ -1,8 +1,260 @@
 //! Lint self-test: deliberately bad specs and videos, each expected to fail
-//! for one named reason. `reel selftest` runs it; `cargo test` runs the
-//! spec-level half.
+//! for one named reason. `reel selftest` runs everything (about a minute: it
+//! renders one demo twice against a scratch ledger to prove the reuse rule end
+//! to end); `cargo test` runs the spec-level cases.
 
-use anyhow::Result;
-pub fn run(_kit: &std::path::Path) -> Result<bool> {
-    Ok(true)
+use crate::brand::{BrandId, Tokens};
+use crate::findings::{Finding, Level};
+use crate::ledger::{self, LedgerRow};
+use crate::lint::{self, LintInput, Measurements};
+use crate::manifest::Manifest;
+use crate::media::run as run_cmd;
+use crate::plan::Plan;
+use crate::spec::{LoadedSpec, Spec};
+use anyhow::{Context, Result};
+use serde_json::{Value, json};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+pub struct Outcome {
+    pub name: String,
+    pub expect: String,
+    pub errors: Vec<String>,
+    pub pass: bool,
+}
+
+fn base(kit: &Path, file: &str) -> Result<Value> {
+    Ok(serde_json::from_str(&std::fs::read_to_string(kit.join("specs").join(file))?)?)
+}
+
+fn row(brand: &str, centerpiece: &str) -> LedgerRow {
+    LedgerRow {
+        date: "2026-12-12".into(),
+        slug: format!("selftest-{centerpiece}"),
+        brand: brand.into(),
+        centerpiece: centerpiece.into(),
+        format: "selftest".into(),
+        track: Some("mixkit-1024".into()),
+        duration: Some(10.0),
+        file: None,
+        repeat_override: false,
+        note: None,
+    }
+}
+
+/// Lint a spec the way `reel render` does before rendering, plus the manifest lint.
+pub fn lint_spec_value(kit: &Path, v: &Value, ledger_rows: &[LedgerRow], deny: &[String]) -> Result<Vec<Finding>> {
+    let spec: Spec = serde_json::from_value(v.clone()).context("selftest spec does not parse")?;
+    let dir = kit.join("specs");
+    let brand = spec.brand_id().unwrap_or(BrandId::Atlas);
+    let tokens = Tokens::load(kit, brand)?;
+    let mut f = Vec::new();
+    let manifest = if crate::centerpieces::find(&spec.centerpiece).is_some() {
+        let loaded = LoadedSpec { spec: spec.clone(), path: dir.join("selftest.json"), dir: dir.clone(), hash: "selftest".into() };
+        match Plan::from_loaded(kit, loaded) {
+            Ok(plan) => Some(Manifest::build(&plan)),
+            Err(e) => {
+                f.push(Finding::error("plan", format!("{e:#}")));
+                None
+            }
+        }
+    } else {
+        None
+    };
+    let input = LintInput { manifest: manifest.as_ref(), spec: Some(&spec), spec_dir: Some(&dir), ledger: ledger_rows, deny_names: deny.to_vec(), ..Default::default() };
+    let (lf, _) = lint::lint(&input, &tokens);
+    f.extend(lf);
+    if manifest.is_none() {
+        f.extend(lint::lint_names(&spec.copy_lines(), deny));
+    }
+    Ok(f)
+}
+
+fn set(mut v: Value, path: &[&str], val: Value) -> Value {
+    let mut cur = &mut v;
+    for (i, k) in path.iter().enumerate() {
+        let last = i == path.len() - 1;
+        let next = match k.parse::<usize>() {
+            Ok(n) if cur.is_array() => &mut cur[n],
+            _ => &mut cur[*k],
+        };
+        if last {
+            *next = val.clone();
+            break;
+        }
+        cur = next;
+    }
+    v
+}
+
+pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
+    let atlas = base(kit, "demo-chart-build.json")?;
+    let meetcal = base(kit, "demo-number-countup.json")?;
+    let atlas_rows = vec![row("atlas", "logo-snap"), row("atlas", "chart-build")];
+    let mut no_names = atlas.clone();
+    no_names.as_object_mut().unwrap().remove("names");
+    let cases: Vec<(&str, &str, Value, Vec<LedgerRow>, Vec<String>)> = vec![
+        ("baseline (good spec)", "none", atlas.clone(), vec![], vec![]),
+        ("too long (21s)", "length", set(atlas.clone(), &["duration"], json!(21)), vec![], vec![]),
+        ("wrong accent (green chart)", "accent", set(atlas.clone(), &["params", "chart", "color"], json!("#3cb776")), vec![], vec![]),
+        ("missing end card", "end-card-missing", set(atlas.clone(), &["endCard"], json!(false)), vec![], vec![]),
+        ("element in the bottom 400px", "safe-zone", set(atlas.clone(), &["params", "rect"], json!([100, 1300, 850, 450])), vec![], vec![]),
+        ("element right of x=960", "safe-zone", set(atlas.clone(), &["params", "rect"], json!([160, 700, 850, 500])), vec![], vec![]),
+        ("repeated centerpiece (last 2 rows)", "centerpiece-repeat", atlas.clone(), atlas_rows, vec![]),
+        ("undeclared names", "names-undeclared", no_names, vec![], vec![]),
+        ("names: real", "names-real", set(atlas.clone(), &["names"], json!("real")), vec![], vec![]),
+        ("denied athlete name", "names-deny", set(atlas.clone(), &["hook", "0", "text"], json!("Jane Example lifts")), vec![], vec!["jane example".into()]),
+        ("em dash in copy", "copy-em-dash", set(atlas.clone(), &["hook", "0", "text"], json!("Reps \u{2014} done")), vec![], vec![]),
+        ("hashtag in copy", "copy-hashtag", set(atlas.clone(), &["hook", "0", "text"], json!("Weekly reps #atlas")), vec![], vec![]),
+        ("slogan line", "copy-slogan", set(atlas.clone(), &["hook", "1", "text"], json!("Try it free today")), vec![], vec![]),
+        ("the word official", "copy-official", set(atlas.clone(), &["hook", "0", "text"], json!("Official weekly reps")), vec![], vec![]),
+        ("MeetCal says lifters", "copy-lifters", set(meetcal.clone(), &["hook", "0", "text"], json!("Lifters in numbers")), vec![], vec![]),
+        ("unknown centerpiece", "centerpiece-unknown", set(atlas.clone(), &["centerpiece"], json!("spin-wheel")), vec![], vec![]),
+        ("superlative is only a warning", "warn:copy-superlative", set(atlas.clone(), &["hook", "0", "text"], json!("Every week of reps")), vec![], vec![]),
+    ];
+    let mut out = Vec::new();
+    for (name, expect, v, rows, deny) in cases {
+        let f = lint_spec_value(kit, &v, &rows, &deny)?;
+        out.push(judge(name, expect, &f));
+    }
+    Ok(out)
+}
+
+fn judge(name: &str, expect: &str, f: &[Finding]) -> Outcome {
+    let errors: Vec<String> = f.iter().filter(|x| x.level == Level::Error).map(|x| x.code.clone()).collect();
+    let warns: Vec<String> = f.iter().filter(|x| x.level == Level::Warn).map(|x| x.code.clone()).collect();
+    let pass = match expect {
+        "none" => errors.is_empty(),
+        e if e.starts_with("warn:") => errors.is_empty() && warns.iter().any(|w| w == &e[5..]),
+        e => errors.iter().any(|x| x == e),
+    };
+    let mut shown = errors.clone();
+    shown.extend(warns.into_iter().map(|w| format!("warn:{w}")));
+    shown.sort();
+    shown.dedup();
+    Outcome { name: name.into(), expect: expect.into(), errors: shown, pass }
+}
+
+fn lavfi(out: &Path, args: &[&str]) -> Result<()> {
+    run_cmd(Command::new("ffmpeg").args(["-v", "error", "-y"]).args(args).arg(out))
+}
+
+const ENC: [&str; 10] = ["-c:v", "libx264", "-preset", "ultrafast", "-profile:v", "high", "-pix_fmt", "yuv420p", "-r", "30"];
+
+pub fn video_cases(kit: &Path, tmp: &Path) -> Result<Vec<Outcome>> {
+    std::fs::create_dir_all(tmp)?;
+    let tokens = Tokens::load(kit, BrandId::Atlas)?;
+    let silence = ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"];
+    let mut out = Vec::new();
+    let bg = "color=c=0x080808:s=1080x1920:r=30";
+    let cases: Vec<(&str, &str, Vec<String>)> = vec![
+        ("video 21s long", "length", [vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=21")], silence.iter().map(|s| s.to_string()).collect(), vec!["-t".into(), "21".into(), "-c:a".into(), "aac".into()]].concat()),
+        ("video without audio", "audio-missing", vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=2")]),
+        (
+            "hard cut",
+            "frame-diff",
+            vec!["-f".into(), "lavfi".into(), "-i".into(), "color=c=black:s=1080x1920:r=30:d=1".into(), "-f".into(), "lavfi".into(), "-i".into(), "color=c=white:s=1080x1920:r=30:d=1".into(), "-filter_complex".into(), "[0][1]concat=n=2:v=1:a=0".into()],
+        ),
+        ("pixels in the bottom 400px", "safe-zone-pixels", vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=2"), "-vf".into(), "drawbox=x=200:y=1650:w=600:h=120:color=white:t=fill".into()]),
+        ("green (off-accent) pixels", "accent-pixels", vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=2"), "-vf".into(), "drawbox=x=300:y=800:w=400:h=300:color=0x3cb776:t=fill".into()]),
+        ("wrong size (1080x1080)", "format", vec!["-f".into(), "lavfi".into(), "-i".into(), "color=c=0x080808:s=1080x1080:r=30:d=2".into()]),
+    ];
+    for (i, (name, expect, args)) in cases.into_iter().enumerate() {
+        let file = tmp.join(format!("bad-{i}.mp4"));
+        let mut all: Vec<String> = args;
+        all.extend(ENC.iter().map(|s| s.to_string()));
+        let refs: Vec<&str> = all.iter().map(String::as_str).collect();
+        lavfi(&file, &refs)?;
+        let mut meas = Measurements::default();
+        let mut f = lint::lint_format(&file, &mut meas);
+        f.extend(lint::lint_pixels(&file, &tokens, None, &mut meas));
+        out.push(judge(name, expect, &f));
+    }
+    Ok(out)
+}
+
+/// Render a demo into a scratch ledger, then render it again: the second run
+/// must be refused because its centerpiece is among the last two rows.
+pub fn ledger_round_trip(kit: &Path, tmp: &Path) -> Result<Vec<Outcome>> {
+    let ledger_dir = tmp.join("ledger");
+    std::fs::create_dir_all(&ledger_dir)?;
+    let spec_path = kit.join("specs/demo-calendar-fill.json");
+    let opts = crate::pipeline::RenderOptions {
+        kit_root: kit.to_path_buf(),
+        out_dir: Some(tmp.join("out")),
+        ledger_dir: Some(ledger_dir.clone()),
+        threads: 5,
+        ..Default::default()
+    };
+    let first = crate::pipeline::render(crate::spec::load(&spec_path)?, &opts)?;
+    let rows = ledger::read(&ledger::path(&ledger_dir, BrandId::Atlas))?;
+    let mut out = vec![Outcome {
+        name: "first render appends a ledger row".into(),
+        expect: "appended".into(),
+        errors: vec![format!("{} row(s)", rows.len())],
+        pass: first.ledger_appended && rows.len() == 1 && rows[0].centerpiece == "calendar-fill",
+    }];
+    let second = crate::pipeline::render(crate::spec::load(&spec_path)?, &opts);
+    let rows_after = ledger::read(&ledger::path(&ledger_dir, BrandId::Atlas))?;
+    let refused = second.is_err();
+    let f = lint::lint_reuse("calendar-fill", &rows_after, false);
+    out.push(Outcome {
+        name: "second render of the same centerpiece is refused".into(),
+        expect: "centerpiece-repeat".into(),
+        errors: f.iter().map(|x| x.code.clone()).collect(),
+        pass: refused && rows_after.len() == 1 && f.iter().any(|x| x.code == "centerpiece-repeat"),
+    });
+    Ok(out)
+}
+
+fn print(title: &str, outcomes: &[Outcome]) -> bool {
+    println!("{title}");
+    let mut ok = true;
+    for o in outcomes {
+        ok &= o.pass;
+        println!("  {}  {:<40} expect {:<22} got [{}]", if o.pass { "PASS" } else { "FAIL" }, o.name, o.expect, o.errors.join(", "));
+    }
+    ok
+}
+
+pub fn run(kit: &Path) -> Result<bool> {
+    let tmp: PathBuf = std::env::temp_dir().join(format!("reel-selftest-{}", std::process::id()));
+    let a = print("spec and manifest cases (no rendering)", &spec_cases(kit)?);
+    let b = print("video cases (synthetic bad files)", &video_cases(kit, &tmp)?);
+    eprintln!("ledger round trip: rendering demo-calendar-fill twice against a scratch ledger ...");
+    let c = print("ledger round trip", &ledger_round_trip(kit, &tmp)?);
+    let _ = std::fs::remove_dir_all(&tmp);
+    let ok = a && b && c;
+    println!("selftest: {}", if ok { "ALL PASS" } else { "FAILURES" });
+    Ok(ok)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn kit() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..")
+    }
+
+    #[test]
+    fn every_spec_case_fails_for_its_reason() {
+        let outcomes = spec_cases(&kit()).unwrap();
+        for o in &outcomes {
+            assert!(o.pass, "{}: expected {}, got {:?}", o.name, o.expect, o.errors);
+        }
+    }
+
+    #[test]
+    fn reuse_rule_tracks_the_last_two_rows() {
+        let mut rows = vec![row("atlas", "chart-build")];
+        assert!(!lint::lint_reuse("chart-build", &rows, false).is_empty());
+        rows.push(row("atlas", "calendar-fill"));
+        assert!(!lint::lint_reuse("chart-build", &rows, false).is_empty());
+        rows.push(row("atlas", "number-countup"));
+        assert!(lint::lint_reuse("chart-build", &rows, false).is_empty());
+        let over = lint::lint_reuse("number-countup", &rows, true);
+        assert_eq!(over[0].code, "centerpiece-repeat-override");
+        assert_eq!(over[0].level, Level::Warn);
+    }
 }

@@ -170,7 +170,8 @@ pub fn build_calendar(p: Params, cx: &BuildCx) -> Result<CalendarFill> {
     let gap = 10.0;
     let head = if p.count.is_some() { 250.0 } else { 0.0 } + if p.title.is_some() { 70.0 } else { 0.0 };
     let cell_w = (rect[2] - gap * 6.0) / 7.0;
-    let cell_h_avail = (rect[3] - head - 60.0 - gap * (rows as f32 - 1.0)) / rows as f32;
+    let caption = if p.highlight.as_ref().is_some_and(|h| h.label.is_some()) { 96.0 } else { 0.0 };
+    let cell_h_avail = (rect[3] - head - 60.0 - caption - gap * (rows as f32 - 1.0)) / rows as f32;
     let cell = cell_w.min(cell_h_avail);
     let grid_w = cell * 7.0 + gap * 6.0;
     let grid_h = cell * rows as f32 + gap * (rows as f32 - 1.0);

@@ -1,0 +1,50 @@
+{
+  "slug": "meetcal-march-meets-sample",
+  "brand": "meetcal",
+  "centerpiece": "countup-calendar",
+  "duration": 11.0,
+  "thumbnailOffset": 1500,
+  "track": "mixkit-1024",
+  "audioFile": null,
+  "specHash": "2f72d52d9855a883",
+  "names": "none",
+  "demoData": true,
+  "file": "meetcal-march-meets-sample.mp4",
+  "cover": "meetcal-march-meets-sample.cover.png",
+  "manifest": "meetcal-march-meets-sample.manifest.json",
+  "lint": {
+    "pass": true,
+    "errors": 0,
+    "warnings": 0,
+    "findings": [
+      {
+        "level": "INFO",
+        "code": "logos",
+        "message": "check any logo visible in the captures by eye: no USAW, WSO or host marks"
+      },
+      {
+        "level": "INFO",
+        "code": "demo-data",
+        "message": "this reel shows invented demo numbers; do not present them as real data"
+      }
+    ],
+    "measurements": {
+      "maxFrameDiff": 3.757648,
+      "maxFrameDiffAt": 262,
+      "integratedLufs": -14.2,
+      "truePeakDbtp": -1.8,
+      "duration": 11.0
+    }
+  },
+  "audio": {
+    "gainDb": 6.0299997,
+    "limitDb": -2.0,
+    "trackStart": 0.0,
+    "loudness": {
+      "integratedLufs": -14.2,
+      "truePeakDbtp": -1.8
+    }
+  },
+  "renderedAt": "2026-12-12",
+  "repeatOverride": false
+}

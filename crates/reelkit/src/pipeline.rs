@@ -256,9 +256,13 @@ pub fn render(loaded: LoadedSpec, opts: &RenderOptions) -> Result<RenderOutcome>
             format: spec.format.clone().unwrap_or_else(|| crate::centerpieces::find(&spec.centerpiece).map(|c| c.summary.to_string()).unwrap_or_default()),
             track: sidecar.track.clone().or_else(|| audio_file.as_ref().map(|_| "own-audio".to_string())),
             duration: Some(plan.duration),
-            file: Some(mp4.display().to_string()),
+            file: Some(kit_relative(&opts.kit_root, &mp4)),
             repeat_override: sidecar.repeat_override,
-            note: if pass { None } else { Some("appended with --force-ledger despite lint errors".into()) },
+            note: match (pass, spec.demo_data) {
+                (false, _) => Some("appended with --force-ledger despite lint errors".into()),
+                (true, true) => Some("demo data; not a posted reel".into()),
+                (true, false) => None,
+            },
         };
         ledger::append(&lpath, &row)?;
         appended = true;
@@ -273,4 +277,10 @@ pub fn render(loaded: LoadedSpec, opts: &RenderOptions) -> Result<RenderOutcome>
 
 fn file_name(p: &Path) -> String {
     p.file_name().and_then(|n| n.to_str()).unwrap_or_default().to_string()
+}
+
+fn kit_relative(kit: &Path, p: &Path) -> String {
+    let abs = std::path::absolute(p).unwrap_or_else(|_| p.to_path_buf());
+    let kit = std::path::absolute(kit).unwrap_or_else(|_| kit.to_path_buf());
+    abs.strip_prefix(&kit).map(|r| r.display().to_string()).unwrap_or_else(|_| abs.display().to_string())
 }
