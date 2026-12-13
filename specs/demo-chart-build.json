@@ -1,0 +1,30 @@
+{
+  "brand": "atlas",
+  "slug": "demo-chart-build",
+  "centerpiece": "chart-build",
+  "params": {
+    "title": "Weekly Reps",
+    "unit": "reps per week",
+    "chart": {
+      "kind": "bars",
+      "values": [212, 238, 251, 230, 264, 279, 255, 288, 301, 322, 296, 310],
+      "labels": ["W1", "W2", "W3", "W4", "W5", "W6", "W7", "W8", "W9", "W10", "W11", "W12"],
+      "highlight": { "index": 9, "label": "322 reps" }
+    },
+    "anchor": 0.5,
+    "stats": [
+      { "label": "Planned", "value": 3400 },
+      { "label": "Logged", "value": 3246 },
+      { "label": "Of goal", "value": 95.5, "decimals": 1, "suffix": "%" }
+    ]
+  },
+  "hook": [
+    { "text": "Twelve weeks of reps" },
+    { "text": "Built up one bar at a time", "accent": true }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 10,
+  "out": "../out/demos",
+  "notes": "Demo spec for chart-build. Every number is invented demo data."
+}

@@ -1,0 +1,5 @@
+# Athlete names that must never appear on screen.
+# One name per line, matched case-insensitively as whole words anywhere in
+# on-screen text (manifest) and in OCR of captures declared names: "none".
+# Lines starting with # are comments. Add full names ("First Last") or
+# distinctive single names; blank lines are ignored.
