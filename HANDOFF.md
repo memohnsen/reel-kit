@@ -69,9 +69,12 @@ demo spec. A track needs a download from Mixkit or Pixabay Music and a complete
 
 ## Things to know, and what I could not do
 
-- **The two sample rows are no longer in the ledgers.** The renders appended
-  them, and they were later removed, so neither sample counts toward the reuse
-  or track rotation rules.
+- **The two sample rows are in the real ledgers** (they are the last line of
+  each file, with note "demo data; not a posted reel"), because the brief asks a
+  successful render to append. While they stand, the next Atlas reel cannot use
+  logo-snap and the next MeetCal reel cannot use countup-calendar, and tracks
+  mixkit-1048 (Atlas) and mixkit-1024 (MeetCal) count as recent. Delete those
+  lines if the samples should not count.
 - **Samsung Health icon**: the v5 copy was deleted with `~/reels`, so I
   re-fetched it from its Google Play listing and applied the same 22.37% rounded
   mask (alpha matches the other icons to 0.11%). The raw file and provenance are
