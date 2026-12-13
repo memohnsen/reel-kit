@@ -1,0 +1,28 @@
+[workspace]
+members = ["crates/reelkit", "crates/reelkit-cli"]
+resolver = "2"
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+fframes = { version = "=1.4.0", features = ["compile-time-svgtree", "cli"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+rustybuzz = "0.20"
+imagesize = "0.13"
+sha2 = "0.10"
+clap = { version = "4.5", features = ["derive"] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+debug = false

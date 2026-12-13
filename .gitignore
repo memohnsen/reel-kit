@@ -1,0 +1,9 @@
+/target
+/out
+/.cache
+*.mkv
+*.silent.mp4
+/samples/**/*.mp4
+/samples/**/*.cover.png
+/samples/**/.media
+/samples/**/frames

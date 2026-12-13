@@ -1,0 +1,17 @@
+[package]
+name = "reelkit"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+fframes.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+rustybuzz.workspace = true
+imagesize.workspace = true
+sha2.workspace = true
+
+[lib]
+doctest = false
