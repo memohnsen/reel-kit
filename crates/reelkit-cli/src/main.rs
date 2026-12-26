@@ -195,6 +195,9 @@ struct NewArgs {
     id: String,
     #[arg(long, default_value = "atlas")]
     brand: String,
+    /// Start from the shared screens, camera and pointer, with stand-in captures.
+    #[arg(long)]
+    screens: bool,
 }
 
 fn cores() -> usize {
@@ -406,7 +409,7 @@ fn run() -> Result<ExitCode> {
             Ok(ExitCode::SUCCESS)
         }
         Cmd::NewCenterpiece(a) => {
-            scaffold::new_centerpiece(&kit, &a.id, &a.brand)?;
+            scaffold::new_centerpiece(&kit, &a.id, &a.brand, a.screens)?;
             Ok(ExitCode::SUCCESS)
         }
         Cmd::Selftest => {

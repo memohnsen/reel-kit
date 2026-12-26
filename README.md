@@ -120,7 +120,7 @@ reel still --spec <file> --at <s> [--safe-zones]
 reel lint <file.mp4> --brand atlas|meetcal [--spec f] [--new]
 reel centerpieces
 reel tracks
-reel new-centerpiece <id> [--brand atlas|meetcal]
+reel new-centerpiece <id> [--brand atlas|meetcal] [--screens]
 reel selftest
 scripts/render-demos.sh                every demo spec, against a scratch ledger
 ```
@@ -155,7 +155,11 @@ reel new-centerpiece ring-sweep --brand meetcal
 That writes `crates/reelkit/src/centerpieces/ring_sweep.rs` (a working template
 implementing the `Centerpiece` trait, with `INFO` and the remix header), adds
 `pub mod ring_sweep;` and `ring_sweep::INFO,` to `centerpieces/mod.rs`, and writes
-`specs/demo-ring-sweep.json`. Then:
+`specs/demo-ring-sweep.json`.
+
+For a reel that tours real app screens, add `--screens`. The new file then starts with
+working screens, camera, phone frame and pointer (stand-in captures until you swap in
+real ones) and holds only the hero move. Then:
 
 1. Write the motion in `nodes()`: it is pure (time in, nodes out, no I/O).
    Build nodes with `display::{RectNode, text, tabular_text, ImageNode, PathBuilder}`
@@ -167,6 +171,18 @@ implementing the `Centerpiece` trait, with `INFO` and the remix header), adds
 3. `reel sheet` and `reel draft` it after each change, then `reel render` it.
 
 Nothing else changes: the harness, manifest and lint pick it up from the registry.
+
+### Shared parts
+
+Use these instead of copying from another centerpiece, so a fix reaches every reel.
+Each file starts with its parameters.
+
+| In `components/` | What it does |
+| --- | --- |
+| `scene.rs` | capture layers under an eased camera, crossfaded frames, pieces that land (`pop`, `grow`, `drop`, `slide`, `wipe`, `fade`), dims, rings, a phone or watch frame per layer, and pointers that stay on their target while the camera moves. `Scene::clicks()` feeds the pacing check |
+| `pointer.rs` | the arrow, its press, its click ring and drags, for a centerpiece with its own cursor path |
+| `device.rs` | a capture in an unaltered product bezel, and `tilted` for a 3D tilt |
+| `capture.rs` | `Shot`, one capture placed or cropped onto the canvas, and `CaptureFrame` |
 
 ## Adding a track
 
