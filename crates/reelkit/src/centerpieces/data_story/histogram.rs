@@ -81,8 +81,9 @@ impl Chart for Histogram {
                 out.push(name(lerp(32.0, 42.0, z), c.accent).opacity(seen * mark * edge).into());
                 let value = d.number(format!("{i}.value"), mid, BASE + 74.0, &values[i], small, c.accent, Anchor::Middle);
                 out.push(value.opacity(seen * mark * edge * (1.0 - z * 4.0).clamp(0.0, 1.0)).into());
-            } else if inside && z > 0.5 {
-                out.push(name(38.0, ink).opacity((z - 0.5) * 2.0).into());
+            } else if inside && z > 0.85 {
+                // Once the zoom has made room for a name under each bar.
+                out.push(name(38.0, ink).opacity((z - 0.85) / 0.15).into());
             }
             if inside && zoom.is_some() {
                 let k = d.to(zoom_at + 1.1, 0.45);
