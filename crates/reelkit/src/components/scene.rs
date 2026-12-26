@@ -522,7 +522,7 @@ mod tests {
         let spec = serde_json::from_value(json!({ "brand": "atlas", "slug": "t", "centerpiece": "cell-breakdown", "params": params, "hook": [] }))?;
         let media = MediaIndex::resolve(&kit, &kit.join("specs"), &spec, &tokens)?;
         let fonts = FontBook::load(&tokens)?;
-        let cx = BuildCx { tokens: &tokens, fonts: &fonts, media: &media, stage: [0.0; 4], hook_box: [0.0; 4], duration: 10.0, stage_out_at: 8.0 };
+        let cx = BuildCx { tokens: &tokens, fonts: &fonts, media: &media, stage: [0.0; 4], hook_box: [0.0; 4], beats: &[], data: None, duration: 10.0, stage_out_at: 8.0 };
         Scene::build(serde_json::from_value(params)?, None, &cx)
     }
 

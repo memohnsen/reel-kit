@@ -65,7 +65,7 @@ impl Plan {
         let hook = HookBlock::build(&spec, &tokens, &fonts);
         let end_card = if spec.end_card { Some(EndCard::build(&tokens, &fonts, &media, duration)?) } else { None };
         let s = tokens.stage;
-        let cx = BuildCx { tokens: &tokens, fonts: &fonts, media: &media, stage: [s.x, s.y, s.w, s.h], hook_box: hook.bbox(), duration, stage_out_at };
+        let cx = BuildCx { tokens: &tokens, fonts: &fonts, media: &media, stage: [s.x, s.y, s.w, s.h], hook_box: hook.bbox(), beats: &hook.beat_starts, data: spec.data.as_ref(), duration, stage_out_at };
         let centerpiece = (info.build)(&spec.params, &cx).with_context(|| format!("building centerpiece {}", info.id))?;
         Ok(Plan { spec, spec_hash, spec_dir, brand, tokens, fonts, media, duration, frames, stage_out_at, hook, end_card, centerpiece, safe_zone_overlay: false })
     }

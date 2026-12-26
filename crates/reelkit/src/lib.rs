@@ -7,6 +7,7 @@ pub mod brand;
 pub mod centerpieces;
 pub mod color;
 pub mod components;
+pub mod data;
 pub mod display;
 pub mod ease;
 pub mod findings;

@@ -115,7 +115,7 @@ pub fn lint_reuse(centerpiece: &str, ledger: &[LedgerRow], allow: bool) -> Vec<F
                 format!("!!! {centerpiece} is among this brand's last 2 reels ({}); --allow-repeat-centerpiece overrides it and the ledger records the override", last.join(", ")),
             )];
         }
-        return vec![Finding::error("centerpiece-repeat", format!("{centerpiece} is among this brand's last 2 reels ({}); pick or remix another centerpiece", last.join(", ")))];
+        return vec![Finding::error("centerpiece-repeat", format!("{centerpiece} is among this brand's last 2 reels ({}); pick or remix another centerpiece, or open a data story on another chart", last.join(", ")))];
     }
     Vec::new()
 }
@@ -576,7 +576,7 @@ pub fn lint_ocr(spec: &Spec, spec_dir: &Path, deny: &[String]) -> Vec<Finding> {
 pub fn lint(input: &LintInput, tokens: &Tokens) -> (Vec<Finding>, Measurements) {
     let mut f = Vec::new();
     let mut meas = Measurements::default();
-    let centerpiece = input.manifest.map(|m| m.centerpiece.clone()).or_else(|| input.spec.map(|s| s.centerpiece.clone()));
+    let centerpiece = input.manifest.map(|m| m.centerpiece.clone()).or_else(|| input.spec.map(|s| s.look()));
     if let (Some(spec), Some(dir)) = (input.spec, input.spec_dir) {
         f.extend(spec.validate(dir).into_iter().filter(|x| x.code != "length" || input.manifest.is_none()));
         f.extend(lint_ocr(spec, dir, &input.deny_names));

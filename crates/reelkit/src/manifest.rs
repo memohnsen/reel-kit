@@ -241,7 +241,7 @@ impl Manifest {
             version: 1,
             brand: plan.brand.to_string(),
             slug: plan.spec.slug.clone(),
-            centerpiece: plan.spec.centerpiece.clone(),
+            centerpiece: plan.spec.look(),
             fps: FPS,
             width: 1080,
             height: 1920,

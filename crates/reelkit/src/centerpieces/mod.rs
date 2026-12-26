@@ -5,6 +5,7 @@
 //! under `specs/`. `reel new-centerpiece <id>` scaffolds the file and the spec.
 
 use crate::brand::{BrandId, Tokens};
+use crate::data::Data;
 use crate::display::Node;
 use crate::media::{MediaEntry, MediaIndex};
 use crate::text::FontBook;
@@ -25,6 +26,7 @@ pub mod clean_tiles_snap;
 pub mod cell_breakdown;
 pub mod slot_match_cut;
 pub mod tempo_rest_drop;
+pub mod data_story;
 
 /// What a centerpiece knows when it is built (once per reel).
 pub struct BuildCx<'a> {
@@ -35,6 +37,10 @@ pub struct BuildCx<'a> {
     pub stage: [f32; 4],
     /// Settled bounds of every hook line [x0, y0, x1, y1].
     pub hook_box: [f32; 4],
+    /// When each headline arrives, the hook first.
+    pub beats: &'a [f32],
+    /// The spec's `data` block.
+    pub data: Option<&'a Data>,
     pub duration: f32,
     /// When the stage starts leaving for the end card.
     pub stage_out_at: f32,
@@ -92,9 +98,12 @@ pub static REGISTRY: &[CenterpieceInfo] = &[
     cell_breakdown::INFO,
     slot_match_cut::INFO,
     tempo_rest_drop::INFO,
+    data_story::INFO,
 ];
 
+/// Look up an id, or a [`Spec::look`](crate::spec::Spec::look), which may name a variant after a colon.
 pub fn find(id: &str) -> Option<&'static CenterpieceInfo> {
+    let id = id.split(':').next().unwrap_or(id);
     REGISTRY.iter().find(|c| c.id == id)
 }
 

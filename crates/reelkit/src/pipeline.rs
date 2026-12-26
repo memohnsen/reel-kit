@@ -307,7 +307,7 @@ pub fn render(loaded: LoadedSpec, opts: &RenderOptions) -> Result<RenderOutcome>
     let lpath = ledger::path(&ldir, brand);
     let rows = ledger::read(&lpath)?;
     let deny = lint::read_deny_list(&opts.kit_root);
-    pre.extend(lint::lint_reuse(&spec.centerpiece, &rows, opts.allow_repeat));
+    pre.extend(lint::lint_reuse(&spec.look(), &rows, opts.allow_repeat));
     pre.extend(lint::lint_copy(&spec.copy_lines(), brand));
     pre.extend(lint::lint_names(&spec.copy_lines(), &deny));
     if has_errors(&pre) {
@@ -360,7 +360,7 @@ pub fn render(loaded: LoadedSpec, opts: &RenderOptions) -> Result<RenderOutcome>
     let sidecar = Sidecar {
         slug: spec.slug.clone(),
         brand: brand.to_string(),
-        centerpiece: spec.centerpiece.clone(),
+        centerpiece: spec.look(),
         duration: plan.duration,
         thumbnail_offset: COVER_MS,
         track: sound.track_id.clone(),
@@ -385,7 +385,7 @@ pub fn render(loaded: LoadedSpec, opts: &RenderOptions) -> Result<RenderOutcome>
             date: ledger::today(),
             slug: spec.slug.clone(),
             brand: brand.to_string(),
-            centerpiece: spec.centerpiece.clone(),
+            centerpiece: spec.look(),
             format: spec.format.clone().unwrap_or_else(|| crate::centerpieces::find(&spec.centerpiece).map(|c| c.summary.to_string()).unwrap_or_default()),
             track: sidecar.track.clone().or_else(|| Some("own-audio".to_string())),
             duration: Some(plan.duration),

@@ -251,6 +251,7 @@ fn adhoc_spec(a: &RenderArgs, kit: &Path) -> Result<LoadedSpec> {
         slug: slug.clone(),
         centerpiece,
         params,
+        data: None,
         hook: a.hook.iter().enumerate().map(|(i, t)| HookLine { text: t.clone(), accent: Some(n > 1 && i == n - 1) }).collect(),
         beats: vec![],
         captures: a

@@ -44,7 +44,8 @@ fn row(brand: &str, centerpiece: &str) -> LedgerRow {
 
 /// Lint a spec the way `reel render` does before rendering, plus the manifest lint.
 pub fn lint_spec_value(kit: &Path, v: &Value, ledger_rows: &[LedgerRow], deny: &[String]) -> Result<Vec<Finding>> {
-    let spec: Spec = serde_json::from_value(v.clone()).context("selftest spec does not parse")?;
+    let mut spec: Spec = serde_json::from_value(v.clone()).context("selftest spec does not parse")?;
+    spec.fill()?;
     let dir = kit.join("specs");
     let brand = spec.brand_id().unwrap_or(BrandId::Atlas);
     let tokens = Tokens::load(kit, brand)?;

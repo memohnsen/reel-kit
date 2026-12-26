@@ -1,6 +1,7 @@
 //! Reel specs (JSON). One spec is one reel.
 
 use crate::brand::BrandId;
+use crate::data::Data;
 use crate::findings::Finding;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
@@ -41,6 +42,9 @@ pub struct Spec {
     pub centerpiece: String,
     #[serde(default)]
     pub params: serde_json::Value,
+    /// The numbers a `data-story` reel draws and quotes.
+    #[serde(default)]
+    pub data: Option<Data>,
     pub hook: Vec<HookLine>,
     #[serde(default)]
     pub beats: Vec<Beat>,
@@ -85,9 +89,19 @@ pub struct LoadedSpec {
 
 pub fn load(path: &Path) -> Result<LoadedSpec> {
     let bytes = std::fs::read(path).with_context(|| format!("reading spec {}", path.display()))?;
-    let spec: Spec = serde_json::from_slice(&bytes).with_context(|| format!("parsing spec {}", path.display()))?;
+    let mut spec: Spec = serde_json::from_slice(&bytes).with_context(|| format!("parsing spec {}", path.display()))?;
+    spec.fill().with_context(|| format!("filling in the headlines of {}", path.display()))?;
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
     Ok(LoadedSpec { spec, path: path.to_path_buf(), dir, hash: crate::media::hex_digest(&bytes)[..16].to_string() })
+}
+
+fn strings(v: &serde_json::Value, out: &mut Vec<String>) {
+    match v {
+        serde_json::Value::String(s) => out.push(s.clone()),
+        serde_json::Value::Array(a) => a.iter().for_each(|v| strings(v, out)),
+        serde_json::Value::Object(o) => o.values().for_each(|v| strings(v, out)),
+        _ => {}
+    }
 }
 
 pub const NAMES_ALLOWED: [&str; 3] = ["none", "demo", "blurred"];
@@ -95,6 +109,24 @@ pub const NAMES_ALLOWED: [&str; 3] = ["none", "demo", "blurred"];
 impl Spec {
     pub fn brand_id(&self) -> Option<BrandId> {
         BrandId::parse(&self.brand)
+    }
+
+    /// Write the data's numbers into the headlines that quote them.
+    pub fn fill(&mut self) -> Result<()> {
+        let Some(data) = &self.data else { return Ok(()) };
+        for line in self.hook.iter_mut().chain(self.beats.iter_mut().flat_map(|b| &mut b.lines)) {
+            line.text = data.fill(&line.text)?;
+        }
+        Ok(())
+    }
+
+    /// What the no-repeat rule compares and the ledger records: the centerpiece, and for a
+    /// data story also the chart it opens on, since that is what makes two of them look alike.
+    pub fn look(&self) -> String {
+        match self.params["charts"][0]["kind"].as_str() {
+            Some(kind) if self.centerpiece == "data-story" => format!("data-story:{kind}"),
+            _ => self.centerpiece.clone(),
+        }
     }
 
     /// Every line of copy the spec puts on screen through the hook and beats.
@@ -142,6 +174,16 @@ impl Spec {
             Some("real") => f.push(Finding::error("names-real", "names: \"real\" is not allowed; blur or swap real athlete names first")),
             Some(n) if !NAMES_ALLOWED.contains(&n) => f.push(Finding::error("names-undeclared", format!("names must be none, demo or blurred, got {n:?}"))),
             _ => {}
+        }
+        if let Some(data) = &self.data {
+            if self.centerpiece != "data-story" {
+                f.push(Finding::error("data-unused", format!("{} does not draw `data`; use the data-story centerpiece", self.centerpiece)));
+            }
+            let mut copy = self.copy_lines();
+            strings(&self.params, &mut copy);
+            for (text, number) in copy.iter().flat_map(|t| data.unsupported(t).into_iter().map(move |n| (t, n))) {
+                f.push(Finding::error("data-mismatch", format!("{text:?} says {number}, which no row of the data gives; quote the row as {{series.row}} or correct it")));
+            }
         }
         for cap in &self.captures {
             let p = crate::media::resolve_relative(&cap.path, spec_dir);
