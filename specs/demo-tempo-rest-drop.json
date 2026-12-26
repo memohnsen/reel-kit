@@ -1,0 +1,288 @@
+{
+  "brand": "atlas",
+  "slug": "demo-tempo-rest-drop",
+  "centerpiece": "tempo-rest-drop",
+  "duration": 12,
+  "hook": [
+    {
+      "text": "Setup line"
+    },
+    {
+      "text": "Punch line",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 6.2,
+      "lines": [
+        {
+          "text": "Second line"
+        },
+        {
+          "text": "lands here.",
+          "accent": true
+        }
+      ]
+    }
+  ],
+  "names": "none",
+  "out": "../out/demos",
+  "demoData": true,
+  "captures": [
+    {
+      "id": "cb",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "ca",
+      "path": "captures/tempo-rest-drop/console-after.png",
+      "role": "stand-in console after"
+    },
+    {
+      "id": "pb",
+      "path": "captures/tempo-rest-drop/phone-before.png",
+      "role": "stand-in phone"
+    },
+    {
+      "id": "pa",
+      "path": "captures/tempo-rest-drop/phone-after.png",
+      "role": "stand-in phone after"
+    },
+    {
+      "id": "bz",
+      "path": "captures/tempo-rest-drop/bezel-standin.png",
+      "role": "stand-in device frame (drawn)"
+    }
+  ],
+  "params": {
+    "console": {
+      "frames": [
+        {
+          "media": "capture:cb"
+        },
+        {
+          "media": "capture:ca",
+          "at": 4.6,
+          "fade": 0.3
+        }
+      ],
+      "views": [
+        {
+          "src": [
+            320,
+            300,
+            1600
+          ],
+          "dest": [
+            100,
+            640,
+            860,
+            480
+          ]
+        },
+        {
+          "at": 2.2,
+          "dur": 0.8,
+          "src": [
+            320,
+            350,
+            1500
+          ],
+          "dest": [
+            100,
+            640,
+            860,
+            290
+          ]
+        }
+      ],
+      "exitAt": 8.0
+    },
+    "cursor": {
+      "inAt": 2.9,
+      "outAt": 5.6,
+      "keys": [
+        {
+          "at": 2.9,
+          "pos": [
+            1400,
+            900
+          ]
+        },
+        {
+          "at": 3.6,
+          "pos": [
+            1680,
+            570
+          ]
+        },
+        {
+          "at": 4.4,
+          "pos": [
+            1680,
+            740
+          ],
+          "straight": true,
+          "moveFor": 0.5
+        },
+        {
+          "at": 5.2,
+          "pos": [
+            440,
+            610
+          ]
+        }
+      ],
+      "presses": [
+        3.7,
+        5.3
+      ],
+      "holds": [
+        [
+          3.8,
+          4.5
+        ]
+      ]
+    },
+    "phone": {
+      "bezel": "capture:bz",
+      "screen": [
+        75,
+        66,
+        1320,
+        2868
+      ],
+      "radius": 195,
+      "frames": [
+        {
+          "media": "capture:pb"
+        },
+        {
+          "media": "capture:pa",
+          "at": 7.1,
+          "fade": 0.1
+        }
+      ],
+      "rect": [
+        192,
+        610,
+        676
+      ],
+      "clip": [
+        100,
+        640,
+        860,
+        880
+      ],
+      "enterAt": 2.45,
+      "fade": 60,
+      "moves": [
+        {
+          "at": 8.0,
+          "dur": 0.85,
+          "rect": [
+            -36,
+            78,
+            1132
+          ],
+          "clip": [
+            80,
+            640,
+            880,
+            845
+          ],
+          "border": 1
+        }
+      ]
+    },
+    "flyers": [
+      {
+        "from": "capture:ca",
+        "src": [
+          1660,
+          545,
+          80,
+          44
+        ],
+        "to": [
+          880,
+          1150,
+          140,
+          77
+        ],
+        "lift": 6.4,
+        "land": 7.1
+      },
+      {
+        "from": "capture:ca",
+        "src": [
+          1660,
+          631,
+          80,
+          44
+        ],
+        "to": [
+          880,
+          1350,
+          140,
+          77
+        ],
+        "lift": 6.46,
+        "land": 7.1
+      },
+      {
+        "from": "capture:ca",
+        "src": [
+          1660,
+          717,
+          80,
+          44
+        ],
+        "to": [
+          880,
+          1550,
+          140,
+          77
+        ],
+        "lift": 6.5200000000000005,
+        "land": 7.1
+      },
+      {
+        "from": "capture:ca",
+        "src": [
+          410,
+          585,
+          90,
+          46
+        ],
+        "to": [
+          600,
+          1250,
+          180,
+          92
+        ],
+        "lift": 6.6,
+        "land": 7.1
+      },
+      {
+        "from": "capture:ca",
+        "src": [
+          410,
+          671,
+          90,
+          46
+        ],
+        "to": [
+          600,
+          1450,
+          180,
+          92
+        ],
+        "lift": 6.659999999999999,
+        "land": 7.1
+      }
+    ]
+  }
+}

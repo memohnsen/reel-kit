@@ -1,0 +1,20 @@
+{
+  "brand": "atlas",
+  "centerpiece": "filmstrip-rewind",
+  "duration": 10,
+  "hook": [
+    {
+      "text": "Setup line"
+    },
+    {
+      "accent": true,
+      "text": "Punch line"
+    }
+  ],
+  "names": "none",
+  "out": "../out/demos",
+  "params": {
+    "label": "Replace me"
+  },
+  "slug": "demo-filmstrip-rewind"
+}

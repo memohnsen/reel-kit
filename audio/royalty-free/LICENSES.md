@@ -59,6 +59,79 @@ with Content ID, or release it as standalone music.
 - License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
 - Downloaded: 2026-12-09
 
+
+## Track: mixkit-47
+- File: mixkit-47-punked-up-fun.mp3
+- Title: Punked Up Fun
+- Artist: Ahjay Stelino
+- Source: https://mixkit.co/free-stock-music/discover/punked-up-fun/ (direct file https://assets.mixkit.co/music/47/47.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-49
+- File: mixkit-49-rock-the-game.mp3
+- Title: Rock the Game
+- Artist: Ahjay Stelino
+- Source: https://mixkit.co/free-stock-music/discover/rock-the-game/ (direct file https://assets.mixkit.co/music/49/49.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-78
+- File: mixkit-78-sports-rock.mp3
+- Title: Sports Rock
+- Artist: Ahjay Stelino
+- Source: https://mixkit.co/free-stock-music/discover/sports-rock/ (direct file https://assets.mixkit.co/music/78/78.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-1068
+- File: mixkit-1068-k-o.mp3
+- Title: K.O.
+- Artist: Michael Ramir C.
+- Source: https://mixkit.co/free-stock-music/discover/k-o/ (direct file https://assets.mixkit.co/music/1068/1068.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-1092
+- File: mixkit-1092-cold-coffee.mp3
+- Title: Cold Coffee
+- Artist: Michael Ramir C.
+- Source: https://mixkit.co/free-stock-music/discover/cold-coffee/ (direct file https://assets.mixkit.co/music/1092/1092.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-1116
+- File: mixkit-1116-pick-it-up.mp3
+- Title: Pick it Up
+- Artist: Michael Ramir C.
+- Source: https://mixkit.co/free-stock-music/discover/pick-it-up/ (direct file https://assets.mixkit.co/music/1116/1116.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-1151
+- File: mixkit-1151-oh-my-joe.mp3
+- Title: Oh My Joe
+- Artist: Michael Ramir C.
+- Source: https://mixkit.co/free-stock-music/discover/oh-my-joe/ (direct file https://assets.mixkit.co/music/1151/1151.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-327
+- File: mixkit-327-aerobic-fashion.mp3
+- Title: Aerobic Fashion
+- Artist: Arulo
+- Source: https://mixkit.co/free-stock-music/discover/aerobic-fashion/ (direct file https://assets.mixkit.co/music/327/327.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
+## Track: mixkit-1166
+- File: mixkit-1166-chicken-out.mp3
+- Title: Chicken Out
+- Artist: Michael Ramir C.
+- Source: https://mixkit.co/free-stock-music/discover/chicken-out/ (direct file https://assets.mixkit.co/music/1166/1166.mp3)
+- License: Mixkit Stock Music Free License, https://mixkit.co/license/#musicFree
+- Downloaded: 2026-12-15
+
 ## Track: mixkit-821
 - File: mixkit-821-at-the-playhouse.mp3
 - Title: At the Playhouse
@@ -78,6 +151,8 @@ with Content ID, or release it as standalone music.
 ## Not licensed here
 - `wrapped-mixkit-traveling-along-94.mp3` was in the seed folder with no license log entry.
   `reel` refuses it until someone confirms its Mixkit page and adds a `## Track:` entry.
+- mixkit-1004 "Lets Paint the Town Red!" (Michael Ramir C.) was added Dec 15 2026 and removed
+  the same day: Maddisen rejected it on the Movement History reel. Do not add it again.
 
 # Usage log (seeded from the earlier per-reel log, Dec 7 to Dec 12 2026)
 

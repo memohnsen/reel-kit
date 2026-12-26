@@ -1,0 +1,102 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-bar-race",
+  "centerpiece": "bar-race",
+  "duration": 13,
+  "names": "none",
+  "demoData": true,
+  "out": "../out/demos",
+  "hook": [
+    {
+      "text": "Demo: bars race to a line"
+    },
+    {
+      "text": "Invented values.",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 4.4,
+      "lines": [
+        {
+          "text": "Two bars stop"
+        },
+        {
+          "text": "short of the line.",
+          "accent": true
+        }
+      ]
+    },
+    {
+      "at": 6.7,
+      "lines": [
+        {
+          "text": "Then every bar"
+        },
+        {
+          "text": "splits in two.",
+          "accent": true
+        }
+      ]
+    }
+  ],
+  "params": {
+    "scaleMax": 80,
+    "line": 50,
+    "lineLabel": "50%",
+    "bars": [
+      {
+        "label": "Band A",
+        "value": 70,
+        "groups": [
+          74,
+          66
+        ]
+      },
+      {
+        "label": "Band B",
+        "value": 58,
+        "groups": [
+          63,
+          53
+        ]
+      },
+      {
+        "label": "Band C",
+        "value": 45,
+        "groups": [
+          49,
+          41
+        ]
+      },
+      {
+        "label": "Band D",
+        "sub": "or more",
+        "value": 35,
+        "groups": [
+          33,
+          38
+        ]
+      }
+    ],
+    "highlight": {
+      "bars": [
+        2,
+        3
+      ],
+      "at": 4.6
+    },
+    "split": {
+      "at": 6.8,
+      "labels": [
+        "Group 1",
+        "Group 2"
+      ]
+    },
+    "note": {
+      "text": "A small closing note sits under the chart.",
+      "at": 7.9
+    }
+  }
+}

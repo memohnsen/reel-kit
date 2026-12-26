@@ -18,6 +18,13 @@ pub mod logo_snap;
 pub mod meet_cards_stack;
 pub mod number_countup;
 pub mod device_handoff;
+pub mod bar_race;
+pub mod kg_odometer;
+pub mod filmstrip_rewind;
+pub mod clean_tiles_snap;
+pub mod cell_breakdown;
+pub mod slot_match_cut;
+pub mod tempo_rest_drop;
 
 /// What a centerpiece knows when it is built (once per reel).
 pub struct BuildCx<'a> {
@@ -72,6 +79,13 @@ pub static REGISTRY: &[CenterpieceInfo] = &[
     meet_cards_stack::INFO,
     countup_calendar::INFO,
     device_handoff::INFO,
+    bar_race::INFO,
+    kg_odometer::INFO,
+    filmstrip_rewind::INFO,
+    clean_tiles_snap::INFO,
+    cell_breakdown::INFO,
+    slot_match_cut::INFO,
+    tempo_rest_drop::INFO,
 ];
 
 pub fn find(id: &str) -> Option<&'static CenterpieceInfo> {
