@@ -16,6 +16,7 @@ lint/                athlete-names.deny.txt
 specs/               demo specs (one per centerpiece) and the fake demo capture
 samples/             the two acceptance reels: specs and sidecars (the .mp4s and covers are gitignored)
 scripts/             render-demos.sh, reference-mux.sh (the original recipe)
+vendor/svgr/         the drawing library with one change (see its REEL-KIT.md)
 ```
 
 ## Setup
@@ -59,17 +60,22 @@ code) is here. Rendered reels and covers are never committed.
    `names`, `duration`, `out`.
 3. Check it in under a second, without rendering:
    `reel check --spec specs/my-reel.json`
-4. Look at a frame (add `--safe-zones` for the red zone overlay):
-   `reel still --spec specs/my-reel.json --at 3.2`
-5. Render it: `reel render --spec specs/my-reel.json`
+4. See the whole reel in one picture, each frame labelled with its time (about a second):
+   `reel sheet --spec specs/my-reel.json`, or one full-size frame:
+   `reel still --spec specs/my-reel.json --at 3.2`. Both take `--safe-zones` for the red
+   zone overlay.
+5. Watch it move, at half size with sound (a few seconds):
+   `reel draft --spec specs/my-reel.json`. Add `--from 6 --to 9` for only the part you
+   changed. Repeat 3 to 5 until it is right; none of them touch the ledger.
+6. Render it once: `reel render --spec specs/my-reel.json`
 
 `reel render` validates the spec, refuses an off-guardrail plan before rendering,
-renders the silent cut (1080x1920, 30 fps, CPU), encodes H.264 High yuv420p with
-faststart, picks and muxes a licensed track at -14 LUFS, exports
+draws the frames (1080x1920, 30 fps, CPU, repeated frames once) straight into H.264
+High yuv420p with faststart, cuts a licensed track to -14 LUFS alongside, exports
 `<slug>.cover.png` at 1500 ms, writes `<slug>.manifest.json` and
 `<slug>.reel.json` (`thumbnailOffset: 1500`, track, spec hash, lint result),
 lints the file and, only when lint passes, appends to `ledger/<brand>.jsonl`.
-A 10 to 12 s reel takes 20 to 50 s on the Mac mini.
+On a 4-core Linux machine a 10 to 12 s reel takes about 5 to 15 s.
 
 Without a spec file:
 
@@ -106,6 +112,8 @@ Media references in params: `brand:<path>` (under `brands/<brand>/`), `kit:<path
 ```
 reel render --spec <file> [--track id] [--audio-file f] [--out dir] [--ledger-dir dir]
             [--no-ledger] [--force-ledger] [--allow-repeat-centerpiece] [--threads n]
+reel draft --spec <file> [--from s] [--to s] [--track id] [--out dir]   half size, with sound
+reel sheet --spec <file> [--frames 24] [--from s] [--to s] [--safe-zones] [--out png]
 reel check --spec <file>               validate + manifest lint, no rendering
 reel still --spec <file> --at <s> [--safe-zones]
 reel lint <file.mp4> --brand atlas|meetcal [--spec f] [--new]
@@ -155,7 +163,7 @@ implementing the `Centerpiece` trait, with `INFO` and the remix header), adds
    (soft eases, critically damped springs) and `components::safezones::band_alpha`
    for anything that travels near an edge.
 2. `cargo build --release && reel check --spec specs/demo-ring-sweep.json`
-3. `reel still ... --at <s> --safe-zones`, then `reel render` it.
+3. `reel sheet` and `reel draft` it after each change, then `reel render` it.
 
 Nothing else changes: the harness, manifest and lint pick it up from the registry.
 
@@ -169,11 +177,12 @@ Downloaded, and check `reel tracks` shows `ok`. A track without a complete entry
 is refused. Never synthesise music or sound effects.
 
 The auto pick takes a licensed track this brand has not used in its last 3
-ledger rows, preferring the one it used longest ago. The mux follows
+ledger rows, preferring the one it used longest ago. The audio follows
 `scripts/reference-mux.sh`: trim to the video, 0.08 s fade in, 0.8 s cubic fade
-out, `alimiter` at -1.5 dB, three gain passes toward -14 LUFS, video stream
-copied, AAC 192k 48 kHz stereo, faststart. If the AAC true peak lands above
--1.5 dBTP the limiter is lowered and it runs again.
+out, `alimiter` at -1.5 dB, AAC 192k 48 kHz stereo, faststart. The gain is corrected
+until the AAC is within 0.2 LU of -14 LUFS, and the limiter is lowered while its true
+peak is above -1.5 dBTP. The result is cached in `.cache/audio`, so rendering the same
+length again reuses it.
 
 ## Guardrails (lint)
 

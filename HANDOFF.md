@@ -9,6 +9,8 @@ and docs only). No reel was posted, scheduled, uploaded or sent, and atlas-rn an
 cd ~/reel-kit && cargo build --release && export PATH="$PWD/target/release:$PATH"
 reel render --spec samples/atlas/atlas-health-connectors-sample.json   # one command, end to end
 reel check --spec <spec>        # validate + manifest lint in under a second
+reel sheet --spec <spec>        # the whole reel in one labelled picture
+reel draft --spec <spec>        # half-size cut with sound [--from s --to s]
 reel still --spec <spec> --at 3.2 [--safe-zones]
 reel lint <file.mp4> --brand atlas|meetcal [--new]
 reel centerpieces | reel tracks | reel new-centerpiece <id> --brand <b>
