@@ -349,14 +349,16 @@ fn inside(rects: &[[f32; 4]], x: usize, y: usize) -> bool {
 }
 
 /// Decode every frame and check hard cuts, safe-zone pixels, off-palette hues
-/// (outside capture/icon/logo rects) and the end card's pill colour.
+/// (outside capture/icon/logo rects) and the end card's pill colour. Frames are decoded at
+/// half size without smoothing: every second pixel of every second row.
 pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mut Measurements) -> Vec<Finding> {
     let mut f = Vec::new();
-    let (w, h) = (1080usize, 1920usize);
+    const STEP: usize = 2;
+    let (w, h) = (1080 / STEP, 1920 / STEP);
     let mut child = match Command::new("ffmpeg")
         .args(["-v", "error", "-i"])
         .arg(path)
-        .args(["-map", "0:v:0", "-vf", "scale=1080:1920", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
+        .args(["-map", "0:v:0", "-vf", &format!("scale={w}:{h}:flags=neighbor"), "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])
         .stdout(Stdio::piped())
         .spawn()
     {
@@ -372,7 +374,6 @@ pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mu
     let mut max_diff = 0.0f32;
     let mut max_at = 0usize;
     let (mut zone_errors, mut accent_errors, mut diff_errors, mut diff_warns) = (0, 0, 0, 0);
-    let mut last_frame: Option<Vec<u8>> = None;
     if m.is_none() {
         f.push(Finding::warn("pixels-no-manifest", "no manifest next to the file: accent pixels inside captures and icons cannot be excluded"));
     }
@@ -380,9 +381,9 @@ pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mu
         if let Some(p) = &prev {
             let mut sum = 0u64;
             let mut n = 0u64;
-            for y in (0..h).step_by(2) {
+            for y in 0..h {
                 let row = y * w * 3;
-                for x in (0..w).step_by(2) {
+                for x in 0..w {
                     let i = row + x * 3;
                     sum += (buf[i] as i32 - p[i] as i32).unsigned_abs() as u64 + (buf[i + 1] as i32 - p[i + 1] as i32).unsigned_abs() as u64 + (buf[i + 2] as i32 - p[i + 2] as i32).unsigned_abs() as u64;
                     n += 3;
@@ -410,9 +411,10 @@ pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mu
             let mut zone = 0usize;
             let mut off = 0usize;
             let mut off_sample = None;
-            for y in (0..h).step_by(2) {
-                for x in (0..w).step_by(2) {
+            for y in 0..h {
+                for x in 0..w {
                     let i = (y * w + x) * 3;
+                    let (x, y) = (x * STEP, y * STEP);
                     let (r, g, b) = (buf[i], buf[i + 1], buf[i + 2]);
                     let in_zone = (y as f32) < SAFE_TOP || (y as f32) >= SAFE_BOTTOM || (x as f32) >= SAFE_RIGHT;
                     let luma = 0.2126 * r as f32 + 0.7152 * g as f32 + 0.0722 * b as f32;
@@ -446,9 +448,8 @@ pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mu
                 accent_errors += 1;
             }
         }
-        last_frame = Some(buf.clone());
-        prev = Some(std::mem::take(&mut buf));
-        buf = vec![0u8; w * h * 3];
+        let spare = prev.take().unwrap_or_else(|| vec![0u8; w * h * 3]);
+        prev = Some(std::mem::replace(&mut buf, spare));
         frame += 1;
     }
     let _ = child.wait();
@@ -457,14 +458,14 @@ pub fn lint_pixels(path: &Path, tokens: &Tokens, m: Option<&Manifest>, meas: &mu
     if frame == 0 {
         f.push(Finding::error("pixels", "no frames decoded"));
     }
-    if let (Some(m), Some(last)) = (m, last_frame) {
+    if let (Some(m), Some(last)) = (m, prev) {
         if let Some(tr) = m.tracks.iter().find(|t| t.id == "endcard.pill") {
             if let Some(s) = tr.samples.last() {
-                let (cx, cy) = (((s[1] + s[3]) / 2.0) as usize, ((s[2] + s[4]) / 2.0 - 30.0) as usize);
+                let (cx, cy) = (((s[1] + s[3]) / 2.0) as usize / STEP, ((s[2] + s[4]) / 2.0 - 30.0) as usize / STEP);
                 let mut acc = [0u64; 3];
                 let mut n = 0;
-                for y in cy.saturating_sub(4)..(cy + 4).min(h) {
-                    for x in (cx.saturating_sub(120)..(cx + 120).min(w)).step_by(3) {
+                for y in cy.saturating_sub(2)..(cy + 2).min(h) {
+                    for x in cx.saturating_sub(60)..(cx + 60).min(w) {
                         let i = (y * w + x) * 3;
                         if (last[i] as u32 + last[i + 1] as u32 + last[i + 2] as u32) < 700 {
                             acc[0] += last[i] as u64;
@@ -558,7 +559,7 @@ pub fn lint(input: &LintInput, tokens: &Tokens) -> (Vec<Finding>, Measurements) 
     (f, meas)
 }
 
-fn dedupe(f: &mut Vec<Finding>) {
+pub fn dedupe(f: &mut Vec<Finding>) {
     let mut seen = std::collections::HashSet::new();
     f.retain(|x| seen.insert((x.level, x.code.clone(), x.message.clone())));
 }

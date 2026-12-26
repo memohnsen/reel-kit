@@ -6,7 +6,7 @@
 use crate::ledger::LedgerRow;
 use crate::media::run;
 use anyhow::{Context, Result, bail};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
@@ -114,14 +114,14 @@ pub fn pick<'a>(tracks: &'a [TrackFile], brand_rows: &[LedgerRow], all_rows: &[L
         .context("no licensed track is free of this brand's last 3 reels; add a track (see README)")
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Loudness {
     pub integrated_lufs: f32,
     pub true_peak_dbtp: f32,
 }
 
-#[derive(Clone, Debug, Serialize)]
+#[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct MuxReport {
     pub gain_db: f32,
@@ -149,14 +149,6 @@ fn render_wav(track: &Path, start: f32, dur: f32, filter: &str, wav: &Path) -> R
         .arg(wav))
 }
 
-/// Integrated loudness of a file (loudnorm's measurement, as in mux.sh).
-pub fn measure_input_i(path: &Path) -> Result<f32> {
-    let out = Command::new("ffmpeg").args(["-v", "info", "-i"]).arg(path).args(["-af", "loudnorm=print_format=json", "-f", "null", "-"]).output()?;
-    let err = String::from_utf8_lossy(&out.stderr);
-    let line = err.lines().find(|l| l.contains("\"input_i\"")).context("loudnorm printed no input_i")?;
-    line.split(':').nth(1).and_then(|v| v.trim().trim_matches(|c| c == '"' || c == ',').trim_matches('"').parse().ok()).context("bad input_i")
-}
-
 /// EBU R128 integrated loudness and true peak of a finished file.
 pub fn measure_ebur128(path: &Path) -> Result<Loudness> {
     let out = Command::new("ffmpeg").args(["-nostats", "-v", "info", "-i"]).arg(path).args(["-map", "0:a:0", "-af", "ebur128=peak=true", "-f", "null", "-"]).output()?;
@@ -176,40 +168,60 @@ pub fn measure_ebur128(path: &Path) -> Result<Loudness> {
     Ok(Loudness { integrated_lufs: i, true_peak_dbtp: tp })
 }
 
-/// The `reference/mux.sh` recipe: trim to the video, 0.08s fade in, 0.8s cubic
-/// fade out, limiter at -1.5 dB, three gain passes toward -14 LUFS, then copy
-/// the video stream and encode AAC 192k 48 kHz stereo with faststart. If the
-/// AAC true peak lands above -1.5 dBTP the limiter is lowered and it runs again.
-pub fn mux(video: &Path, track: &Path, track_start: f32, out: &Path, work: &Path, music: bool) -> Result<MuxReport> {
+/// How far from the target the finished loudness may land before another pass.
+const TOLERANCE_LU: f32 = 0.2;
+const MAX_PASSES: usize = 8;
+
+/// Cut `dur` seconds of `track` to AAC 192k 48 kHz stereo at `out`: 0.08s fade in, 0.8s
+/// cubic fade out, and a limiter, with the gain corrected until the encoded file is at -14
+/// LUFS and its true peak is at most -1.5 dBTP. The result is cached under `cache_dir` by
+/// track, start and length, so rendering the same reel again reuses it.
+pub fn prepare(track: &Path, start: f32, dur: f32, out: &Path, work: &Path, cache_dir: &Path) -> Result<MuxReport> {
     std::fs::create_dir_all(work)?;
-    let dur = duration_of(video)?;
+    std::fs::create_dir_all(cache_dir)?;
+    let bytes = std::fs::read(track).with_context(|| format!("reading {}", track.display()))?;
+    let recipe = format!("{}|{start:.3}|{dur:.3}|{TARGET_LUFS}|{LIMIT_DB}|{FADE_IN}|{FADE_OUT}|{TOLERANCE_LU}", crate::media::hex_digest(&bytes));
+    let key = &crate::media::hex_digest(recipe.as_bytes())[..16];
+    let cached = cache_dir.join(format!("audio-{key}.m4a"));
+    let cached_report = cache_dir.join(format!("audio-{key}.json"));
+    if let (true, Ok(json)) = (cached.is_file(), std::fs::read(&cached_report)) {
+        std::fs::copy(&cached, out)?;
+        return serde_json::from_slice(&json).with_context(|| format!("reading {}", cached_report.display()));
+    }
+
     let fade_out_at = (dur - FADE_OUT).max(0.0);
     let wav = work.join("audio.wav");
     let mut limit = LIMIT_DB;
-    let mut gain = 0.0f32;
-    for attempt in 0..4 {
-        if music {
-            for _ in 0..3 {
-                render_wav(track, track_start, dur, &audio_filter(gain, limit, fade_out_at), &wav)?;
-                let measured = measure_input_i(&wav)?;
-                gain += TARGET_LUFS - measured;
-            }
+    render_wav(track, start, dur, &audio_filter(0.0, limit, fade_out_at), &wav)?;
+    let mut gain = TARGET_LUFS - measure_ebur128(&wav)?.integrated_lufs;
+    let mut pass = 1;
+    let report = loop {
+        render_wav(track, start, dur, &audio_filter(gain, limit, fade_out_at), &wav)?;
+        run(Command::new("ffmpeg").args(["-v", "error", "-y", "-i"]).arg(&wav).args(["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"]).arg(out))?;
+        let loudness = measure_ebur128(out)?;
+        let short = TARGET_LUFS - loudness.integrated_lufs;
+        let over_peak = loudness.true_peak_dbtp - LIMIT_DB;
+        if (over_peak <= 0.05 && short.abs() <= TOLERANCE_LU) || pass == MAX_PASSES {
+            break MuxReport { gain_db: gain, limit_db: limit, track_start: start, loudness };
         }
-        render_wav(track, track_start, dur, &audio_filter(gain, limit, fade_out_at), &wav)?;
-        run(Command::new("ffmpeg")
-            .args(["-v", "error", "-y", "-i"])
-            .arg(video)
-            .arg("-i")
-            .arg(&wav)
-            .args(["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2", "-shortest", "-movflags", "+faststart"])
-            .arg(out))?;
-        let loud = measure_ebur128(out)?;
-        if loud.true_peak_dbtp <= LIMIT_DB + 0.05 || attempt == 3 {
-            return Ok(MuxReport { gain_db: gain, limit_db: limit, track_start, loudness: loud });
+        if over_peak > 0.05 {
+            limit -= over_peak + 0.1;
         }
-        limit -= loud.true_peak_dbtp - LIMIT_DB + 0.3;
-    }
-    unreachable!()
+        gain += short;
+        pass += 1;
+    };
+    // Rename into place, the report last, so another render never reads a half-written entry.
+    let tmp = cache_dir.join(format!("audio-{key}.{}.tmp", std::process::id()));
+    std::fs::copy(out, &tmp)?;
+    std::fs::rename(&tmp, &cached)?;
+    std::fs::write(&tmp, serde_json::to_vec(&report)?)?;
+    std::fs::rename(&tmp, &cached_report)?;
+    Ok(report)
+}
+
+/// Join the silent cut and the prepared audio without re-encoding either.
+pub fn mux(video: &Path, audio: &Path, out: &Path) -> Result<()> {
+    run(Command::new("ffmpeg").args(["-v", "error", "-y", "-i"]).arg(video).arg("-i").arg(audio).args(["-map", "0:v:0", "-map", "1:a:0", "-c", "copy", "-shortest", "-movflags", "+faststart"]).arg(out))
 }
 
 #[cfg(test)]

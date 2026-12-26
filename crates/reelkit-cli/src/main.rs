@@ -8,8 +8,9 @@ use reelkit::ledger;
 use reelkit::lint::{self, LintInput};
 use reelkit::manifest::Manifest;
 use reelkit::pipeline::{self, RenderOptions};
-use reelkit::plan::Plan;
+use reelkit::plan::{FPS, Plan};
 use reelkit::spec::{self, HookLine, LoadedSpec, Spec};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -29,6 +30,10 @@ struct Cli {
 enum Cmd {
     /// Render a reel end to end: validate, render, H.264, audio, cover, lint, ledger.
     Render(RenderArgs),
+    /// Half-size cut with sound, for watching a reel while making it (seconds).
+    Draft(DraftArgs),
+    /// Evenly spaced frames of a reel in one PNG, labelled with their times (about a second).
+    Sheet(SheetArgs),
     /// Validate a spec and lint its manifest without rendering (seconds).
     Check(SpecArg),
     /// Render one frame to PNG (add --safe-zones for the debug overlay).
@@ -101,10 +106,59 @@ struct RenderArgs {
     /// Allow a centerpiece used in the brand's last 2 reels (loud warning, recorded).
     #[arg(long)]
     allow_repeat_centerpiece: bool,
-    #[arg(long, default_value_t = 5)]
+    /// Drawing threads (default: one per core).
+    #[arg(long, default_value_t = cores())]
     threads: usize,
+}
+
+#[derive(Args)]
+struct RangeArgs {
+    /// Start here instead of at 0 s.
+    #[arg(long, default_value_t = 0.0)]
+    from: f32,
+    /// Stop here instead of at the end (seconds).
     #[arg(long)]
-    keep_work: bool,
+    to: Option<f32>,
+}
+
+impl RangeArgs {
+    fn frames(&self, plan: &Plan) -> Result<Range<usize>> {
+        let frame = |t: f32| ((t.max(0.0) * FPS).round() as usize).min(plan.frames);
+        let range = frame(self.from)..self.to.map_or(plan.frames, frame);
+        if range.is_empty() {
+            bail!("nothing to draw between --from and --to; the reel is {:.1}s long", plan.duration);
+        }
+        Ok(range)
+    }
+}
+
+#[derive(Args)]
+struct DraftArgs {
+    #[arg(long)]
+    spec: PathBuf,
+    #[command(flatten)]
+    range: RangeArgs,
+    #[arg(long)]
+    track: Option<String>,
+    #[arg(long)]
+    out: Option<PathBuf>,
+    #[arg(long)]
+    ledger_dir: Option<PathBuf>,
+}
+
+#[derive(Args)]
+struct SheetArgs {
+    #[arg(long)]
+    spec: PathBuf,
+    #[command(flatten)]
+    range: RangeArgs,
+    /// How many frames to show.
+    #[arg(long, default_value_t = 24)]
+    frames: usize,
+    #[arg(long)]
+    safe_zones: bool,
+    #[arg(long)]
+    out: Option<PathBuf>,
 }
 
 #[derive(Args)]
@@ -141,6 +195,20 @@ struct NewArgs {
     id: String,
     #[arg(long, default_value = "atlas")]
     brand: String,
+}
+
+fn cores() -> usize {
+    std::thread::available_parallelism().map_or(4, |n| n.get())
+}
+
+/// Stage a plan's media in the still cache and return the folder. `tag` keeps commands apart.
+fn stage(kit: &Path, plan: &Plan, tag: &str) -> Result<PathBuf> {
+    let work = kit.join(".cache").join(tag).join(&plan.spec.slug);
+    if work.exists() {
+        std::fs::remove_dir_all(&work)?;
+    }
+    plan.media.stage(&work, &kit.join(".cache/media"))?;
+    Ok(work)
 }
 
 fn kit_root(flag: Option<PathBuf>) -> Result<PathBuf> {
@@ -225,10 +293,27 @@ fn run() -> Result<ExitCode> {
                 no_ledger: a.no_ledger,
                 allow_repeat: a.allow_repeat_centerpiece,
                 threads: a.threads,
-                keep_work: a.keep_work,
             };
             let out = pipeline::render(loaded, &opts)?;
             Ok(if has_errors(&out.findings) { ExitCode::from(1) } else { ExitCode::SUCCESS })
+        }
+        Cmd::Draft(a) => {
+            let opts = RenderOptions { kit_root: kit.clone(), out_dir: a.out, ledger_dir: a.ledger_dir, track: a.track, threads: cores(), ..Default::default() };
+            let mp4 = pipeline::draft(spec::load(&a.spec)?, |plan| a.range.frames(plan), &opts)?;
+            println!("{}", mp4.display());
+            Ok(ExitCode::SUCCESS)
+        }
+        Cmd::Sheet(a) => {
+            let mut plan = Plan::load(&kit, &a.spec)?;
+            plan.safe_zone_overlay = a.safe_zones;
+            let work = stage(&kit, &plan, "sheet")?;
+            let out = a.out.unwrap_or_else(|| kit.join("out").join(format!("{}-sheet.png", plan.spec.slug)));
+            if let Some(d) = out.parent() {
+                std::fs::create_dir_all(d)?;
+            }
+            pipeline::render_sheet(&plan, &work, a.range.frames(&plan)?, a.frames, cores(), &out)?;
+            println!("{}", out.display());
+            Ok(ExitCode::SUCCESS)
         }
         Cmd::Check(a) => {
             let loaded = spec::load(&a.spec)?;
@@ -256,11 +341,7 @@ fn run() -> Result<ExitCode> {
             let mut plan = Plan::load(&kit, &a.spec)?;
             plan.safe_zone_overlay = a.safe_zones;
             let frame = ((a.at * 30.0).round() as usize).min(plan.frames.saturating_sub(1));
-            let work = kit.join(".cache/still").join(&plan.spec.slug);
-            if work.exists() {
-                std::fs::remove_dir_all(&work)?;
-            }
-            plan.media.stage(&work, &kit.join(".cache/media"))?;
+            let work = stage(&kit, &plan, "still")?;
             let out = a.out.unwrap_or_else(|| kit.join("out").join(format!("{}-{:05}.png", plan.spec.slug, (a.at * 1000.0) as u32)));
             if let Some(d) = out.parent() {
                 std::fs::create_dir_all(d)?;
