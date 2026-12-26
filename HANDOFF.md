@@ -16,7 +16,7 @@ reel lint <file.mp4> --brand atlas|meetcal [--new]
 reel centerpieces | reel tracks | reel new-centerpiece <id> --brand <b>
 reel selftest                   # every guardrail fails for its reason (~1 min)
 scripts/render-demos.sh         # all demo specs against a scratch ledger
-cargo test --release            # 14 tests, including the spec-level selftest
+cargo test --release            # 15 tests, including the spec-level selftest
 ```
 
 ## Acceptance status

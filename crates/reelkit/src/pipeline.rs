@@ -414,3 +414,34 @@ fn kit_relative(kit: &Path, p: &Path) -> String {
     let kit = std::path::absolute(kit).unwrap_or_else(|_| kit.to_path_buf());
     abs.strip_prefix(&kit).map(|r| r.display().to_string()).unwrap_or_else(|_| abs.display().to_string())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn fades_inside_a_still_group_match_fresh_frames() {
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        // A capture fades in inside the clipped console panel from 4.6 to 4.9 s.
+        let plan = Plan::load(&kit, &kit.join("specs/demo-tempo-rest-drop.json")).unwrap();
+        let tmp = std::env::temp_dir().join(format!("reel-fade-test-{}", std::process::id()));
+        plan.media.stage(&tmp, &kit.join(".cache/media")).unwrap();
+        let draw = |frames: &[usize]| {
+            let mut drawn = Vec::new();
+            draw_frames(&plan, &tmp, 0.5, 1, frames, |_, frame| {
+                drawn.push(frame.pixels);
+                Ok(())
+            })
+            .unwrap();
+            drawn
+        };
+        let frames: Vec<usize> = (136..150).collect();
+        let in_sequence = draw(&frames);
+        for (&frame, pixels) in frames.iter().zip(&in_sequence) {
+            let fresh = draw(&[frame]).remove(0);
+            let worst = pixels.iter().zip(&fresh).map(|(a, b)| a.abs_diff(*b)).max().unwrap();
+            assert!(worst <= 8, "frame {frame} is off by {worst} of 255 when drawn after the frames before it");
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+}
