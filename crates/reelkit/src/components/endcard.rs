@@ -1,8 +1,9 @@
-//! EndCard: the last ~1.95s of every reel, identical per brand every time.
+//! EndCard: the last seconds of every reel (`endCard.seconds` in the brand tokens),
+//! identical per brand every time.
 //! Atlas: logo + "Atlas" wordmark + an "Open Atlas" pill in the accent.
 //! MeetCal: a full-brightness white logo tile (spring pop, never dimmed) + a
-//! coral "meetcal.app" pill. No slogan, no extra lines. The pill settles 1.35s
-//! before the end; the stage behind it recedes and fades first.
+//! coral "meetcal.app" pill. No slogan, no extra lines. The pill settles 0.6s in;
+//! the stage behind it recedes and fades first.
 
 use crate::affine::Affine;
 use crate::brand::{EndCardKind, Tokens};
@@ -12,10 +13,8 @@ use crate::media::MediaIndex;
 use crate::text::FontBook;
 use anyhow::{Context, Result};
 
-/// The end card owns the last this-many seconds.
-pub const END_CARD_SECONDS: f32 = 1.95;
-/// The stage starts leaving this long before the end ...
-pub const STAGE_OUT_BEFORE_END: f32 = 2.6;
+/// The stage starts leaving this long before the end card starts ...
+pub const STAGE_OUT_LEAD: f32 = 0.65;
 /// ... and is gone after this long (before the last 1.8s begin).
 pub const STAGE_OUT_FOR: f32 = 0.7;
 pub const MARK_IN_FOR: f32 = 0.4;
@@ -37,7 +36,7 @@ impl EndCard {
     pub fn build(tokens: &Tokens, fonts: &FontBook, media: &MediaIndex, duration: f32) -> Result<EndCard> {
         let ec = &tokens.end_card;
         let logo_entry = media.logo().context("brand logo was not staged")?;
-        let start = duration - END_CARD_SECONDS;
+        let start = duration - ec.seconds;
         let bold = tokens.font.display_weight;
         let ls = tokens.font.display_letter_spacing_em;
         let cta_style = TextStyle { size: ec.cta_size, weight: bold, letter_spacing_em: ls, fill: tokens.colors.ink };

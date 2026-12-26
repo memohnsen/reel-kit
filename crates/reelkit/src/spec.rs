@@ -153,11 +153,7 @@ impl Spec {
             }
         }
         if let Some(d) = self.duration {
-            if d >= 20.0 {
-                f.push(Finding::error("length", format!("duration {d:.1}s is 20s or longer")));
-            } else if !(7.0..=15.0).contains(&d) {
-                f.push(Finding::warn("length", format!("duration {d:.1}s is outside the ideal 7 to 15s")));
-            }
+            f.extend(crate::lint::lint_length(d));
             if d < 4.0 {
                 f.push(Finding::error("length", format!("duration {d:.1}s is too short for a hook and an end card")));
             }

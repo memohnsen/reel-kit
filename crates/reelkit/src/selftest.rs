@@ -90,12 +90,15 @@ fn set(mut v: Value, path: &[&str], val: Value) -> Value {
 pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
     let atlas = base(kit, "demo-chart-build.json")?;
     let meetcal = base(kit, "demo-number-countup.json")?;
+    // names: "demo" skips the slow OCR of its captures.
+    let clicks = set(base(kit, "demo-tempo-rest-drop.json")?, &["names"], json!("demo"));
+    let beats = |at: &[f32]| json!(at.iter().map(|at| json!({"at": at, "lines": [{"text": "Next line"}]})).collect::<Vec<_>>());
     let atlas_rows = vec![row("atlas", "logo-snap"), row("atlas", "chart-build")];
     let mut no_names = atlas.clone();
     no_names.as_object_mut().unwrap().remove("names");
     let cases: Vec<(&str, &str, Value, Vec<LedgerRow>, Vec<String>)> = vec![
         ("baseline (good spec)", "none", atlas.clone(), vec![], vec![]),
-        ("too long (21s)", "length", set(atlas.clone(), &["duration"], json!(21)), vec![], vec![]),
+        ("too long (31s)", "length", set(atlas.clone(), &["duration"], json!(31)), vec![], vec![]),
         ("wrong accent (green chart)", "accent", set(atlas.clone(), &["params", "chart", "color"], json!("#3cb776")), vec![], vec![]),
         ("missing end card", "end-card-missing", set(atlas.clone(), &["endCard"], json!(false)), vec![], vec![]),
         ("element in the bottom 400px", "safe-zone", set(atlas.clone(), &["params", "rect"], json!([100, 1300, 850, 450])), vec![], vec![]),
@@ -111,6 +114,9 @@ pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
         ("MeetCal says lifters", "copy-lifters", set(meetcal.clone(), &["hook", "0", "text"], json!("Lifters in numbers")), vec![], vec![]),
         ("unknown centerpiece", "centerpiece-unknown", set(atlas.clone(), &["centerpiece"], json!("spin-wheel")), vec![], vec![]),
         ("superlative is only a warning", "warn:copy-superlative", set(atlas.clone(), &["hook", "0", "text"], json!("Every week of reps")), vec![], vec![]),
+        ("headline up for 3.5s", "warn:pacing-beat", set(set(atlas.clone(), &["duration"], json!(20)), &["beats"], beats(&[3.5, 9.0])), vec![], vec![]),
+        ("three headlines in 15s", "warn:pacing-length", set(set(atlas.clone(), &["duration"], json!(15)), &["beats"], beats(&[4.0, 8.0])), vec![], vec![]),
+        ("headline 0.6s after a press", "warn:pacing-hold", set(clicks, &["beats"], beats(&[5.9])), vec![], vec![]),
     ];
     let mut out = Vec::new();
     for (name, expect, v, rows, deny) in cases {
@@ -148,7 +154,7 @@ pub fn video_cases(kit: &Path, tmp: &Path) -> Result<Vec<Outcome>> {
     let mut out = Vec::new();
     let bg = "color=c=0x080808:s=1080x1920:r=30";
     let cases: Vec<(&str, &str, Vec<String>)> = vec![
-        ("video 21s long", "length", [vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=21")], silence.iter().map(|s| s.to_string()).collect(), vec!["-t".into(), "21".into(), "-c:a".into(), "aac".into()]].concat()),
+        ("video 31s long", "length", [vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=31")], silence.iter().map(|s| s.to_string()).collect(), vec!["-t".into(), "31".into(), "-c:a".into(), "aac".into()]].concat()),
         ("video without audio", "audio-missing", vec!["-f".into(), "lavfi".into(), "-i".into(), format!("{bg}:d=2")]),
         (
             "hard cut",
@@ -243,6 +249,34 @@ mod tests {
         for o in &outcomes {
             assert!(o.pass, "{}: expected {}, got {:?}", o.name, o.expect, o.errors);
         }
+    }
+
+    #[test]
+    fn pacing_warns_only_below_its_limits() {
+        let pacing = |spec: Value| -> Vec<String> {
+            let f = lint_spec_value(&kit(), &spec, &[], &[]).unwrap();
+            f.into_iter().filter(|x| x.code.starts_with("pacing") || x.code == "length").map(|x| format!("{:?} {}", x.level, x.message)).collect()
+        };
+        let reel = |file: &str, duration: f32, beats: &[f32]| {
+            let beats: Vec<Value> = beats.iter().map(|at| json!({"at": at, "lines": [{"text": "Next line"}]})).collect();
+            set(set(set(base(&kit(), file).unwrap(), &["names"], json!("demo")), &["duration"], json!(duration)), &["beats"], json!(beats))
+        };
+        // Four headlines of 4s or more in 20s, and one headline in 10s, are both fine.
+        assert_eq!(pacing(reel("demo-chart-build.json", 20.0, &[4.0, 8.0, 12.0])), Vec::<String>::new());
+        assert_eq!(pacing(reel("demo-chart-build.json", 10.0, &[])), Vec::<String>::new());
+        assert_eq!(pacing(reel("demo-chart-build.json", 30.0, &[])), Vec::<String>::new());
+        // The last headline ends when the stage leaves, not when the reel does.
+        let last = pacing(reel("demo-chart-build.json", 20.0, &[4.0, 8.0, 13.5]));
+        assert!(last.len() == 1 && last[0].contains("headline 4 is up for 3.2s"), "{last:?}");
+        // A beat without lines clears the headline; the headlines around it still count.
+        let mut blank = reel("demo-chart-build.json", 24.0, &[3.0, 6.0, 9.0]);
+        blank["beats"][0]["lines"] = json!([]);
+        let blank = pacing(blank);
+        assert!(blank.len() == 2 && blank[0].contains("headline 1 is up for 3.0s") && blank[1].contains("headline 2 is up for 3.0s"), "{blank:?}");
+        // This demo presses at 3.7 and 5.3: 6s is enough for a headline over presses, 5.5s is not.
+        assert_eq!(pacing(reel("demo-tempo-rest-drop.json", 18.0, &[6.4])), Vec::<String>::new());
+        let pressed = pacing(reel("demo-tempo-rest-drop.json", 18.0, &[5.5]));
+        assert!(pressed.len() == 2 && pressed[0].contains("give it 6s") && pressed[1].contains("the next headline 0.2s later"), "{pressed:?}");
     }
 
     #[test]

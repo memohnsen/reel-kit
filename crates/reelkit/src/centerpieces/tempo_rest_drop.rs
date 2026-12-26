@@ -566,6 +566,10 @@ impl TempoRestDrop {
 }
 
 impl Centerpiece for TempoRestDrop {
+    fn clicks(&self) -> Vec<f32> {
+        self.p.cursor.presses.clone()
+    }
+
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
         let t = cx.t;
         let mut v = Vec::new();

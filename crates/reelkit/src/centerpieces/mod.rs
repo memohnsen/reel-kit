@@ -57,6 +57,12 @@ pub struct FrameCx<'a> {
 pub trait Centerpiece: Send + Sync + std::fmt::Debug {
     /// Pure: the nodes for time `cx.t`. No I/O.
     fn nodes(&self, cx: &FrameCx) -> Vec<Node>;
+
+    /// When an on-screen pointer or button is pressed, in seconds. Lint checks that each
+    /// press gets time to be seen; a centerpiece without presses keeps the default.
+    fn clicks(&self) -> Vec<f32> {
+        Vec::new()
+    }
 }
 
 pub type BuildFn = fn(&serde_json::Value, &BuildCx) -> Result<Box<dyn Centerpiece>>;

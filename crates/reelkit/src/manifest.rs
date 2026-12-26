@@ -152,6 +152,9 @@ pub struct Manifest {
     pub colors: Vec<ColorUse>,
     pub tracks: Vec<Track>,
     pub captures: Vec<String>,
+    /// When something on screen is pressed, in seconds.
+    #[serde(default)]
+    pub clicks: Vec<f32>,
 }
 
 impl Manifest {
@@ -254,6 +257,7 @@ impl Manifest {
             colors: colors.into_values().collect(),
             tracks: tracks.into_values().collect(),
             captures: plan.spec.captures.iter().map(|c| c.id.clone()).collect(),
+            clicks: plan.centerpiece.clicks(),
         }
     }
 

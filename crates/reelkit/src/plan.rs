@@ -5,7 +5,7 @@
 use crate::affine::Affine;
 use crate::brand::{BrandId, Tokens};
 use crate::centerpieces::{self, BuildCx, Centerpiece, FrameCx};
-use crate::components::endcard::{EndCard, STAGE_OUT_BEFORE_END, STAGE_OUT_FOR};
+use crate::components::endcard::{EndCard, STAGE_OUT_FOR, STAGE_OUT_LEAD};
 use crate::components::hook::HookBlock;
 use crate::components::{canvas, safezones};
 use crate::display::Node;
@@ -61,7 +61,7 @@ impl Plan {
         let fonts = FontBook::load(&tokens)?;
         let duration = spec.duration.unwrap_or(info.default_duration);
         let frames = (duration * FPS).round() as usize;
-        let stage_out_at = if spec.end_card { duration - STAGE_OUT_BEFORE_END } else { duration + 1.0 };
+        let stage_out_at = if spec.end_card { duration - tokens.end_card.seconds - STAGE_OUT_LEAD } else { duration + 1.0 };
         let hook = HookBlock::build(&spec, &tokens, &fonts);
         let end_card = if spec.end_card { Some(EndCard::build(&tokens, &fonts, &media, duration)?) } else { None };
         let s = tokens.stage;

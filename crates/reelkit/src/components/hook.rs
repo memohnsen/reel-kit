@@ -3,7 +3,7 @@
 //! MeetCal: Inter 800 at -0.025em, white setup plus coral punch.
 //! Lines slide up and fade in one at a time (ease-out cubic); the first line is
 //! visible on frame 0 and the whole hook is settled before 1.0s. Later beats
-//! replace it every ~2.8s. Wrapping is measured with the real font files.
+//! replace it every `beatGapSeconds` unless the spec says when. Wrapping is measured with the real font files.
 
 use crate::brand::Tokens;
 use crate::display::{Anchor, Node, Role, TextNode, TextStyle, text};
