@@ -1,6 +1,7 @@
 //! One thin bar per row, with marked rows and a zoom into a few of them.
 
 use super::*;
+use crate::display::Clip;
 use crate::ease::lerp;
 
 #[derive(Debug, Deserialize)]
@@ -52,7 +53,7 @@ impl Chart for Histogram {
         let spacing = (1..n).filter(|i| marked(&s.rows[*i].label)).filter_map(|i| (0..i).rev().find(|j| marked(&s.rows[*j].label)).map(|j| i - j)).min().unwrap_or(n);
         let small = d.fit((0..n).filter(|i| marked(&s.rows[*i].label)).map(text), 34.0, W / n as f32 * spacing as f32 - 10.0);
         let large = d.fit((from..=to).map(text), 50.0, W / (to - from + 1) as f32 - 12.0);
-        let mut out = Vec::new();
+        let (mut out, mut bars) = (Vec::new(), Vec::new());
         for (i, r) in s.rows.iter().enumerate() {
             let inside = (from..=to).contains(&i);
             let seen = if inside { 1.0 } else { 1.0 - ease_in_out_cubic(progress(d.cx.t, zoom_at, 0.45)) };
@@ -65,9 +66,9 @@ impl Chart for Histogram {
             if h > 0.5 {
                 let fill = c.border_strong.mix(c.ink, if versus(&r.label) { z } else { 0.0 });
                 let bar = |id: String, fill| d.rect(id, x, BASE - h, w, h, (w / 4.0).min(6.0), fill).opacity(seen);
-                out.push(bar(format!("{i}.bar"), fill).into());
+                bars.push(bar(format!("{i}.bar"), fill).into());
                 if hot && mark > 0.0 {
-                    out.push(bar(format!("{i}.mark"), c.accent).opacity(mark).into());
+                    bars.push(bar(format!("{i}.mark"), c.accent).opacity(mark).into());
                 }
             }
             let mid = x + w / 2.0;
@@ -75,7 +76,8 @@ impl Chart for Histogram {
             let ink = if hot { c.accent } else if versus(&r.label) { c.ink } else { c.secondary };
             if hot {
                 // Labels leave before the zoom pushes them past the content's edge.
-                let edge = if mid + 34.0 > X1 + 20.0 { 0.0 } else { 1.0 };
+                let half = d.number_width(&values[i], small).max(d.number_width(&r.label, lerp(32.0, 42.0, z))) / 2.0;
+                let edge = if mid + half > X1 + 20.0 { 0.0 } else { 1.0 };
                 out.push(name(lerp(32.0, 42.0, z), c.accent).opacity(seen * mark * edge).into());
                 let value = d.number(format!("{i}.value"), mid, BASE + 74.0, &values[i], small, c.accent, Anchor::Middle);
                 out.push(value.opacity(seen * mark * edge * (1.0 - z * 4.0).clamp(0.0, 1.0)).into());
@@ -89,6 +91,8 @@ impl Chart for Histogram {
                 }
             }
         }
+        // The zoom pushes the outer bars past the content's edges.
+        out.insert(0, Node::group(bars).clip(Clip { x: X0, y: d.top, w: W, h: BASE - d.top, rx: 0.0 }).node());
         out
     }
 }

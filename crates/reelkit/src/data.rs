@@ -186,8 +186,10 @@ impl Data {
 
     /// The numbers `text` states that no row backs up. A percentage may also be what a row
     /// leaves over (36% missed, from 64% made), and a ratio may be rounded by up to a tenth.
-    pub fn unsupported(&self, text: &str) -> Vec<String> {
-        let shares = || self.series.values().filter(|s| s.unit == "%").flat_map(|s| s.rows.iter().flat_map(|r| [r.value, 100.0 - r.value]));
+    /// `rules` are percentages a chart marks as a reference, such as the 80% rule.
+    pub fn unsupported(&self, text: &str, rules: &[f64]) -> Vec<String> {
+        let drawn = || self.series.values().filter(|s| s.unit == "%").flat_map(|s| &s.rows).flat_map(|r| [r.value, 100.0 - r.value]);
+        let shares = || drawn().chain(rules.iter().copied());
         let rows = || self.series.values().flat_map(|s| &s.rows);
         claims(text)
             .into_iter()
@@ -238,13 +240,14 @@ mod tests {
     #[test]
     fn typed_numbers_must_come_from_the_data() {
         let d = data();
-        let bad = |s: &str| d.unsupported(s);
+        let bad = |s: &str| d.unsupported(s, &[]);
         for ok in ["64% make it", "36% miss it", "64.4%, not more", "1 in 4 medals", "6 in 10", "2 out of 3", "56 of 87 came back", "140 kg: 12,367.", "Snatch 100 kg in 2026", "From your 7th meet"] {
             assert_eq!(bad(ok), Vec::<String>::new(), "{ok}");
         }
         // The headline that passed lint over a chart of 64%: "41% missed their second".
         assert_eq!(bad("41% missed their second"), ["41%"]);
         assert_eq!(bad("65 percent"), ["65%"]);
+        assert_eq!(d.unsupported("The 80% rule, not 85%", &[80.0]), ["85%"]);
         assert_eq!(bad("64.5% make it"), ["64.5%"]);
         assert_eq!(bad("1 in 3 medals"), Vec::<String>::new()); // 36% miss
         assert_eq!(bad("1 in 5 medals"), ["1 in 5"]);

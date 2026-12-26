@@ -1,0 +1,135 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-data-columns",
+  "centerpiece": "data-story",
+  "data": {
+    "filter": "Invented demo numbers",
+    "series": {
+      "odds": {
+        "counted": "athletes",
+        "n": 5000,
+        "rows": [
+          { "label": "2nd", "value": 74 },
+          { "label": "3rd", "value": 63 },
+          { "label": "4th", "value": 55 },
+          { "label": "5th", "value": 48 },
+          { "label": "10th", "value": 31 },
+          { "label": "20th+", "value": 12 }
+        ]
+      },
+      "lead": {
+        "counted": "classes",
+        "n": 600,
+        "rows": [
+          { "label": "win gold", "value": 78 },
+          { "label": "win silver or bronze", "value": 15 },
+          { "label": "miss the medals", "value": 7 }
+        ]
+      },
+      "loads": {
+        "counted": "attempts",
+        "unit": "",
+        "n": 18810,
+        "rows": [
+          { "label": "100", "value": 1500 },
+          { "label": "101", "value": 300 },
+          { "label": "102", "value": 540 },
+          { "label": "103", "value": 420 },
+          { "label": "104", "value": 310 },
+          { "label": "105", "value": 1400 },
+          { "label": "106", "value": 450 },
+          { "label": "107", "value": 500 },
+          { "label": "108", "value": 530 },
+          { "label": "109", "value": 240 },
+          { "label": "110", "value": 1650 },
+          { "label": "111", "value": 430 },
+          { "label": "112", "value": 610 },
+          { "label": "113", "value": 400 },
+          { "label": "114", "value": 300 },
+          { "label": "115", "value": 1500 },
+          { "label": "116", "value": 520 },
+          { "label": "117", "value": 430 },
+          { "label": "118", "value": 530 },
+          { "label": "119", "value": 170 },
+          { "label": "120", "value": 1700 },
+          { "label": "121", "value": 400 },
+          { "label": "122", "value": 470 },
+          { "label": "123", "value": 380 },
+          { "label": "124", "value": 220 },
+          { "label": "125", "value": 1500 },
+          { "label": "126", "value": 410 },
+          { "label": "127", "value": 440 },
+          { "label": "128", "value": 410 },
+          { "label": "129", "value": 150 }
+        ]
+      }
+    }
+  },
+  "params": {
+    "charts": [
+      { "kind": "columns", "series": "odds", "hop": true },
+      null,
+      { "kind": "flow", "series": "lead", "from": "Snatch leaders" },
+      {
+        "kind": "histogram",
+        "series": "loads",
+        "mark": ["109", "119", "129"],
+        "zoom": ["117", "122"],
+        "versus": "120"
+      },
+      null
+    ]
+  },
+  "hook": [
+    {
+      "text": "{odds.2nd} PR at their second meet."
+    },
+    {
+      "text": "By the twentieth: {odds.20th+}.",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 5,
+      "lines": [
+        { "text": "Each meet after that," },
+        { "text": "the odds step down.", "accent": true }
+      ]
+    },
+    {
+      "at": 10.5,
+      "lines": [
+        { "text": "Lead the snatch and" },
+        {
+          "text": "you win {lead.win gold} of the time.",
+          "accent": true
+        }
+      ]
+    },
+    {
+      "at": 15,
+      "lines": [
+        { "text": "The least-loaded weights" },
+        { "text": "end in 9.", "accent": true }
+      ]
+    },
+    {
+      "at": 19.5,
+      "lines": [
+        {
+          "text": "119 kg: {loads.119} attempts."
+        },
+        {
+          "text": "120 kg: {loads.120}.",
+          "accent": true
+        }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 26.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for data-story. Every number is invented demo data."
+}

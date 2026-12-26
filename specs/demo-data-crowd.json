@@ -1,0 +1,77 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-data-crowd",
+  "centerpiece": "data-story",
+  "data": {
+    "filter": "Invented demo numbers",
+    "series": {
+      "stay": {
+        "counted": "athletes",
+        "n": 3000,
+        "rows": [
+          { "label": "a 2nd meet", "value": 62 },
+          { "label": "a 3rd meet", "value": 45 },
+          { "label": "a 5th meet", "value": 30 }
+        ]
+      },
+      "out": {
+        "counted": "athletes",
+        "unit": "",
+        "n": 3000,
+        "rows": [
+          { "label": "missed every snatch", "value": 28 },
+          { "label": "missed every clean and jerk", "value": 19 }
+        ]
+      },
+      "rare": {
+        "counted": "men",
+        "n": 1600,
+        "rows": [
+          { "label": "Snatch 100 kg", "value": 33.4 },
+          { "label": "Clean and jerk 140 kg", "value": 16.4 },
+          { "label": "Total 300 kg", "value": 1.7 }
+        ]
+      }
+    }
+  },
+  "params": {
+    "charts": [
+      { "kind": "crowd", "series": "stay", "caption": "of 100 reach" },
+      null,
+      { "kind": "count-dots", "series": "out" },
+      { "kind": "one-in-n", "series": "rare" }
+    ]
+  },
+  "hook": [
+    { "text": "Nearly 4 in 10 first-timers" },
+    { "text": "never do a second meet.", "accent": true }
+  ],
+  "beats": [
+    {
+      "at": 5,
+      "lines": [
+        { "text": "Fewer than 1 in 3" },
+        { "text": "reach a fifth.", "accent": true }
+      ]
+    },
+    {
+      "at": 9.5,
+      "lines": [
+        { "text": "Bombing out usually" },
+        { "text": "starts with the snatch.", "accent": true }
+      ]
+    },
+    {
+      "at": 14.5,
+      "lines": [
+        { "text": "A 300 kg total?" },
+        { "text": "About 1 in 59 men.", "accent": true }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 21.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for data-story. Every number is invented demo data."
+}

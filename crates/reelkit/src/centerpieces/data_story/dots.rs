@@ -58,14 +58,15 @@ impl Chart for Crowd {
             let from = if i == 0 { 100.0 } else { s.rows[i - 1].value };
             let value = lerp(from as f32, r.value as f32, d.to(at(i), 0.7));
             let mid = top + step * 5.0;
-            out.push(fade(
-                vec![
-                    d.number(format!("{i}.left"), x, mid, &format!("{value:.0}"), d.fit(["100"], 170.0, room / 1.06), c.accent, Anchor::Start).into(),
-                    d.label(format!("{i}.of"), x + 6.0, mid + 62.0, &self.caption, d.fit([self.caption.as_str()], 38.0, room), c.ink, Anchor::Start).into(),
-                    d.label(format!("{i}.name"), x + 6.0, mid + 112.0, &r.label, d.fit([r.label.as_str()], 42.0, room), c.ink, Anchor::Start).into(),
-                ],
-                shown,
-            ));
+            let (size, lines) = d.wrap(&[r.label.as_str()], 42.0, room);
+            let mut kids: Vec<Node> = vec![
+                d.number(format!("{i}.left"), x, mid, &format!("{value:.0}"), d.fit(["100"], 170.0, room * 0.94), c.accent, Anchor::Start).into(),
+                d.label(format!("{i}.of"), x + 6.0, mid + 62.0, &self.caption, d.fit([self.caption.as_str()], 38.0, room), c.ink, Anchor::Start).into(),
+            ];
+            for (j, l) in lines[0].iter().enumerate() {
+                kids.push(d.label(format!("{i}.name{j}"), x + 6.0, mid + 112.0 + j as f32 * 38.0, l, size, c.ink, Anchor::Start).into());
+            }
+            out.push(fade(kids, shown));
         }
         out
     }
@@ -103,7 +104,7 @@ impl Chart for CountDots {
         for (g, r) in s.rows.iter().enumerate() {
             let after = 0.2 + g as f32 * 1.1;
             let (col, value) = (if g == hot { c.accent } else { c.ink }, s.format(r.value));
-            let x = X0 + d.width(&value, 100.0) * 1.08 + 26.0;
+            let x = X0 + d.number_width(&value, 100.0) + 26.0;
             out.push(fade(
                 vec![
                     d.number(format!("{g}.count"), X0, y + 74.0, &value, 100.0, col, Anchor::Start).into(),
@@ -166,7 +167,7 @@ impl Chart for OneInN {
             let size = if one { 150.0 } else { 80.0 };
             let base = y + size * 0.74;
             let odds = format!("1 in {n}");
-            let room = W - d.width(&odds, size) * 1.06 - 24.0;
+            let room = W - d.number_width(&odds, size) - 24.0;
             out.push(fade(
                 vec![
                     d.label(format!("{i}.name"), X0, base, &r.label, d.fit([r.label.as_str()], if one { 48.0 } else { 42.0 }, room), c.ink, Anchor::Start).into(),
@@ -280,7 +281,7 @@ impl Chart for AttemptLights {
             let size = if one { 220.0 } else { 130.0 };
             let base = y + size * 0.78;
             let col = if one || i == 1 { c.ink } else { c.accent };
-            let x = if one { X0 } else { X0 + d.width("100%", size) + 10.0 };
+            let x = if one { X0 } else { X0 + d.number_width("100%", size) + 14.0 };
             let name_y = if one { base + 72.0 } else { base };
             let dots = name_y + 80.0;
             let mut kids: Vec<Node> = vec![

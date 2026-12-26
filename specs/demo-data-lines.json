@@ -1,0 +1,96 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-data-lines",
+  "centerpiece": "data-story",
+  "data": {
+    "filter": "Invented demo numbers",
+    "series": {
+      "early": {
+        "name": "Meets 2 to 5",
+        "counted": "athletes",
+        "n": 4200,
+        "rows": [
+          { "label": "<8 wk", "value": 47, "note": "under 8 weeks" },
+          { "label": "8-13 wk", "value": 55, "note": "8 to 13 weeks" },
+          { "label": "3-6 mo", "value": 61, "note": "3 to 6 months" },
+          { "label": "6-12 mo", "value": 58, "note": "6 to 12 months" },
+          { "label": "1-2 yr", "value": 50, "note": "1 to 2 years" }
+        ]
+      },
+      "later": {
+        "name": "Meet 6 on",
+        "counted": "athletes",
+        "n": 4200,
+        "rows": [
+          { "label": "<8 wk", "value": 24, "note": "under 8 weeks" },
+          { "label": "8-13 wk", "value": 26, "note": "8 to 13 weeks" },
+          { "label": "3-6 mo", "value": 27, "note": "3 to 6 months" },
+          { "label": "6-12 mo", "value": 23, "note": "6 to 12 months" },
+          { "label": "1-2 yr", "value": 18, "note": "1 to 2 years" }
+        ]
+      },
+      "gain": {
+        "counted": "athletes",
+        "unit": " kg",
+        "n": 4200,
+        "rows": [
+          { "label": "2nd meet", "value": 8 },
+          { "label": "5th meet", "value": 5 },
+          { "label": "10th meet", "value": 3 }
+        ]
+      }
+    }
+  },
+  "params": {
+    "charts": [
+      {
+        "kind": "lines",
+        "series": "early",
+        "compare": "later",
+        "ride": true,
+        "highlight": ["<8 wk", "3-6 mo"],
+        "axis": "Chance of a PR total, by time between meets"
+      },
+      null,
+      null,
+      { "kind": "stacks", "series": "gain" }
+    ]
+  },
+  "hook": [
+    {
+      "text": "Back in under 8 weeks: {early.<8 wk} PR."
+    },
+    {
+      "text": "Wait 3 to 6 months: {early.3-6 mo}.",
+      "accent": true
+    }
+  ],
+  "beats": [
+    {
+      "at": 5,
+      "lines": [
+        { "text": "The odds peak at" },
+        { "text": "3 to 6 months.", "accent": true }
+      ]
+    },
+    {
+      "at": 11,
+      "lines": [
+        { "text": "From your sixth meet on," },
+        { "text": "waiting barely helps.", "accent": true }
+      ]
+    },
+    {
+      "at": 15.5,
+      "lines": [
+        { "text": "And each PR" },
+        { "text": "gets smaller.", "accent": true }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 22.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for data-story. Every number is invented demo data."
+}

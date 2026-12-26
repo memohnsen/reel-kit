@@ -1,0 +1,80 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-data-scale",
+  "centerpiece": "data-story",
+  "data": {
+    "filter": "Invented demo numbers",
+    "series": {
+      "ratio": {
+        "counted": "athletes",
+        "rows": [
+          { "label": "Everyone", "value": 78, "n": 5000 },
+          { "label": "Men", "value": 77, "n": 2700 },
+          { "label": "Women", "value": 80, "n": 2300 }
+        ]
+      },
+      "gap": {
+        "counted": "classes",
+        "n": 640,
+        "rows": [
+          { "label": "0 or 1 kg", "value": 24 },
+          { "label": "2 to 5 kg", "value": 37 },
+          { "label": "6 to 10 kg", "value": 21 },
+          { "label": "11 kg or more", "value": 18 }
+        ]
+      }
+    }
+  },
+  "params": {
+    "charts": [
+      {
+        "kind": "scale",
+        "series": "ratio",
+        "min": 60,
+        "max": 100,
+        "rule": { "value": 80, "label": "80% rule" }
+      },
+      null,
+      {
+        "kind": "near-tie",
+        "series": "gap",
+        "row": "0 or 1 kg",
+        "pair": ["3rd", "4th"],
+        "label": "of bronze medals"
+      },
+      { "kind": "bars", "series": "gap", "sort": "down", "accent": "0 or 1 kg" }
+    ]
+  },
+  "hook": [
+    { "text": "Your snatch should be" },
+    { "text": "80% of your clean and jerk?", "accent": true }
+  ],
+  "beats": [
+    {
+      "at": 5.5,
+      "lines": [
+        { "text": "Men sit under the rule." },
+        { "text": "Women sit right on it.", "accent": true }
+      ]
+    },
+    {
+      "at": 10,
+      "lines": [
+        { "text": "1 in 4 bronze medals" },
+        { "text": "come down to 1 kg.", "accent": true }
+      ]
+    },
+    {
+      "at": 14.5,
+      "lines": [
+        { "text": "How far 4th place" },
+        { "text": "finished behind bronze.", "accent": true }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 21.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for data-story. Every number is invented demo data."
+}

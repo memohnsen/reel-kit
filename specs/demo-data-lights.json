@@ -1,0 +1,78 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-data-lights",
+  "centerpiece": "data-story",
+  "data": {
+    "filter": "Invented demo numbers",
+    "series": {
+      "perfect": {
+        "counted": "athletes",
+        "n": 8000,
+        "rows": [
+          { "label": "S1", "value": 74 },
+          { "label": "S2", "value": 52 },
+          { "label": "S3", "value": 31 },
+          { "label": "C1", "value": 26 },
+          { "label": "C2", "value": 21 },
+          { "label": "C3", "value": 14 }
+        ]
+      },
+      "finish": {
+        "counted": "athletes",
+        "rows": [
+          { "label": "Missed one", "count": 2400, "n": 8000 },
+          { "label": "Missed two or more", "count": 4480, "n": 8000 },
+          { "label": "Six for six", "count": 1120, "n": 8000 }
+        ]
+      },
+      "level": {
+        "counted": "athletes",
+        "rows": [
+          { "label": "Local meets", "count": 990, "n": 6000 },
+          { "label": "National meets", "count": 130, "n": 2000 }
+        ]
+      }
+    }
+  },
+  "params": {
+    "charts": [
+      {
+        "kind": "attempt-lights",
+        "series": "perfect",
+        "results": ["make", "make", "make", "make", "make", "make"]
+      },
+      { "kind": "ring", "series": "finish", "accent": "Six for six" },
+      { "kind": "share-bars", "series": "level", "accent": "National meets" }
+    ]
+  },
+  "hook": [
+    {
+      "text": "{perfect.C3} of athletes"
+    },
+    { "text": "go six for six.", "accent": true }
+  ],
+  "beats": [
+    {
+      "at": 6,
+      "lines": [
+        { "text": "Most miss" },
+        { "text": "two or more.", "accent": true }
+      ]
+    },
+    {
+      "at": 11,
+      "lines": [
+        { "text": "Nationals is harder:" },
+        {
+          "text": "{level.National meets} stay perfect.",
+          "accent": true
+        }
+      ]
+    }
+  ],
+  "names": "none",
+  "demoData": true,
+  "duration": 18.5,
+  "out": "../out/demos",
+  "notes": "Demo spec for data-story. Every number is invented demo data."
+}

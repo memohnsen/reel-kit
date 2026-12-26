@@ -41,7 +41,7 @@ impl Chart for ShareBars {
             let k = d.go(after, 1.0);
             let col = if i == hot { c.accent } else { c.ink };
             let value = s.format(r.value);
-            let room = W - d.width(&value, 118.0) * 1.06 - 24.0;
+            let room = W - d.number_width(&value, 118.0) - 24.0;
             let mut kids: Vec<Node> = vec![
                 d.label(format!("{i}.name"), X0, y + 92.0, &r.label, d.fit([r.label.as_str()], 46.0, room), c.ink, Anchor::Start).into(),
                 d.number(format!("{i}.value"), X1, y + 92.0, &s.format(r.value * k as f64), 118.0, col, Anchor::End).into(),
@@ -181,23 +181,24 @@ impl Chart for Scale {
             d.label("min", X0, foot, &s.format(self.min), 34.0, c.secondary, Anchor::Start).into(),
             d.label("max", X1, foot, &s.format(self.max), 34.0, c.secondary, Anchor::End).into(),
         ];
+        let start = |i: usize| if i == 0 { d.beats[0] + 0.2 } else { d.step(1, 1.4) + (i - 1) as f32 * 0.5 };
         if let Some(rule) = &self.rule {
-            // One dash per lane, so the rule never runs through the text above a line.
+            // One dash per line, so the rule never runs through the text between them.
             for i in 0..s.rows.len() {
                 let mut path = PathBuilder::new();
                 path.move_to(at(rule.value), line(i) - 38.0).line_to(at(rule.value), line(i) + 42.0);
-                out.push(stroked(path, format!("{}.rule{i}", d.id), Stroke { color: c.ink, width: 4.0, dash: Some((10.0, 8.0)) }).into());
+                let dash = stroked(path, format!("{}.rule{i}", d.id), Stroke { color: c.ink, width: 4.0, dash: Some((10.0, 8.0)) });
+                out.push(fade(vec![dash.into()], d.to(start(i) - 0.1, 0.4)));
             }
             out.push(d.label("rule", at(rule.value), foot, &rule.label, d.fit([rule.label.as_str()], 36.0, 300.0), c.ink, Anchor::Middle).into());
         }
         for (i, row) in s.rows.iter().enumerate() {
-            let start = if i == 0 { d.beats[0] + 0.2 } else { d.step(1, 1.4) + (i - 1) as f32 * 0.5 };
-            let k = d.to(start, 1.3);
+            let k = d.to(start(i), 1.3);
             let (y, col) = (line(i), if i == hot { c.accent } else { c.ink });
             let x = at(self.min + (row.value - self.min) * k as f64);
             let size = lane.min(230.0) * 0.52;
             let shown = s.format(self.min + (row.value - self.min) * k as f64);
-            let room = W - d.width(&s.format(self.max), size) * 1.06 - 24.0;
+            let room = W - d.number_width(&s.format(self.max), size) - 24.0;
             out.push(fade(
                 vec![
                     d.label(format!("{i}.name"), X0, y - 66.0, &row.label, d.fit([row.label.as_str()], 46.0, room), c.ink, Anchor::Start).into(),
@@ -206,7 +207,7 @@ impl Chart for Scale {
                     d.rect(format!("{i}.run"), X0, y - 6.0, x - X0, 12.0, 6.0, col).into(),
                     d.dot(format!("{i}.marker"), x, y, r, col).into(),
                 ],
-                d.to(start - 0.1, 0.4),
+                d.to(start(i) - 0.1, 0.4),
             ));
         }
         out
@@ -237,15 +238,11 @@ impl Chart for Flow {
         let hot = accent(s, &self.accent).unwrap_or(0);
         let gaps = (s.rows.len() - 1) as f32;
         let gap = 56.0;
-        let top = d.top + 20.0;
+        let top = d.top + 80.0;
         let total = BOTTOM - top - gap * gaps - 20.0;
-        let (lx, lw, rx) = (X0, 34.0, 540.0);
+        let (lx, lw, rx) = (X0, 34.0, 470.0);
         let left = top + gap * gaps / 2.0;
-        let mut out: Vec<Node> = Vec::new();
-        let words: Vec<&str> = self.from.split(' ').collect();
-        for (i, w) in words.iter().enumerate() {
-            out.push(d.label(format!("from{i}"), lx + lw + 18.0, BOTTOM - 4.0 - (words.len() - 1 - i) as f32 * 42.0, w, 38.0, c.ink, Anchor::Start).into());
-        }
+        let mut out: Vec<Node> = vec![d.label("from.name", lx, d.top + 34.0, &self.from, d.fit([self.from.as_str()], 42.0, W), c.ink, Anchor::Start).into()];
         let (mut ly, mut ry) = (left, top);
         let mut bands: Vec<Node> = Vec::new();
         for (i, r) in s.rows.iter().enumerate() {
@@ -269,7 +266,7 @@ impl Chart for Flow {
                 ]
             } else {
                 let value = s.format(r.value);
-                let nx = x + d.width("100%", 46.0) + 8.0;
+                let nx = x + d.number_width("100%", 46.0) + 12.0;
                 vec![
                     d.number(format!("{i}.value"), x, y + 16.0, &value, 46.0, col, Anchor::Start).into(),
                     d.label(format!("{i}.name"), nx, y + 14.0, &r.label, d.fit([r.label.as_str()], 36.0, X1 - nx), c.secondary, Anchor::Start).into(),

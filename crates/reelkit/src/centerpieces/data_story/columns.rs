@@ -42,8 +42,8 @@ impl Chart for Bars {
         let values: Vec<String> = s.rows.iter().map(|r| s.format(r.value)).collect();
         let size = d.fit(names.iter().map(String::as_str), 42.0, 330.0);
         let x = X0 + names.iter().map(|n| d.width(n, size)).fold(0.0, f32::max) + 30.0;
-        let value_w = values.iter().map(|v| d.width(v, 52.0)).fold(0.0, f32::max) * 1.08 + 24.0;
-        let row = ((BOTTOM - d.top) / s.rows.len() as f32).min(122.0);
+        let value_w = values.iter().map(|v| d.number_width(v, 52.0)).fold(0.0, f32::max) + 24.0;
+        let row = ((BOTTOM - d.top) / s.rows.len() as f32).min(150.0);
         let h = row * 0.6;
         let mut out = Vec::new();
         for (i, r) in s.rows.iter().enumerate() {

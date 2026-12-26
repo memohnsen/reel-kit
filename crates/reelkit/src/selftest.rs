@@ -93,6 +93,7 @@ pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
     let meetcal = base(kit, "demo-number-countup.json")?;
     // names: "demo" skips the slow OCR of its captures.
     let clicks = set(base(kit, "demo-tempo-rest-drop.json")?, &["names"], json!("demo"));
+    let data = base(kit, "demo-data-lights.json")?;
     let beats = |at: &[f32]| json!(at.iter().map(|at| json!({"at": at, "lines": [{"text": "Next line"}]})).collect::<Vec<_>>());
     let atlas_rows = vec![row("atlas", "logo-snap"), row("atlas", "chart-build")];
     let mut no_names = atlas.clone();
@@ -113,6 +114,10 @@ pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
         ("slogan line", "copy-slogan", set(atlas.clone(), &["hook", "1", "text"], json!("Try it free today")), vec![], vec![]),
         ("the word official", "copy-official", set(atlas.clone(), &["hook", "0", "text"], json!("Official weekly reps")), vec![], vec![]),
         ("MeetCal says lifters", "copy-lifters", set(meetcal.clone(), &["hook", "0", "text"], json!("Lifters in numbers")), vec![], vec![]),
+        ("headline number the chart does not show", "data-mismatch", set(data.clone(), &["hook", "0", "text"], json!("41% of athletes")), vec![], vec![]),
+        ("data no chart draws", "data-unused", set(data.clone(), &["centerpiece"], json!("number-countup")), vec![], vec![]),
+        ("data story opening on the last one's chart", "centerpiece-repeat", data.clone(), vec![row("meetcal", "data-story:attempt-lights")], vec![]),
+        ("data story opening on another chart", "none", data, vec![row("meetcal", "data-story:columns")], vec![]),
         ("unknown centerpiece", "centerpiece-unknown", set(atlas.clone(), &["centerpiece"], json!("spin-wheel")), vec![], vec![]),
         ("superlative is only a warning", "warn:copy-superlative", set(atlas.clone(), &["hook", "0", "text"], json!("Every week of reps")), vec![], vec![]),
         ("headline up for 3.5s", "warn:pacing-beat", set(set(atlas.clone(), &["duration"], json!(20)), &["beats"], beats(&[3.5, 9.0])), vec![], vec![]),

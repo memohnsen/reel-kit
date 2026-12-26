@@ -219,28 +219,37 @@ impl Draw<'_> {
         self.cx.fonts.width(s, size, f.display_weight, f.display_letter_spacing_em * size)
     }
 
+    /// The width of [`number`](Self::number), whose digits all take the widest one's room.
+    fn number_width(&self, s: &str, size: f32) -> f32 {
+        self.number("", 0.0, 0.0, s, size, Rgb::WHITE, Anchor::Start).width
+    }
+
     /// The largest size up to `size` at which every one of `texts` fits in `max`.
     fn fit<'s>(&self, texts: impl IntoIterator<Item = &'s str>, size: f32, max: f32) -> f32 {
-        let widest = texts.into_iter().map(|s| self.width(s, size)).fold(0.0, f32::max);
+        let widest = texts.into_iter().map(|s| self.width(s, size).max(self.number_width(s, size))).fold(0.0, f32::max);
         if widest > max { size * max / widest } else { size }
+    }
+
+    /// `texts` at one size up to `size`, each on one line of `max`, or on two when one line
+    /// would be too small.
+    fn wrap(&self, texts: &[&str], size: f32, max: f32) -> (f32, Vec<Vec<String>>) {
+        let f = &self.cx.tokens.font;
+        let one = self.fit(texts.iter().copied(), size, max);
+        if one < 30.0 {
+            for px in (MIN_TEXT.max(one.ceil()) as u32..=34).rev().map(|px| px as f32) {
+                let lines: Vec<Vec<String>> = texts.iter().map(|t| self.cx.fonts.wrap(t, px, f.display_weight, f.display_letter_spacing_em * px, max)).collect();
+                if lines.iter().all(|l| l.len() <= 2 && l.iter().all(|l| self.width(l, px) <= max)) {
+                    return (px, lines);
+                }
+            }
+        }
+        (one, texts.iter().map(|t| vec![t.to_string()]).collect())
     }
 
     /// A name under each column, all at one size, on two lines when one would be too small.
     fn names(&self, s: &Series, base: f32, slot: f32, mid: impl Fn(usize) -> f32) -> Vec<Node> {
-        let f = &self.cx.tokens.font;
-        let labels = || s.rows.iter().map(|r| r.label.as_str());
-        let wrapped = |size: f32| labels().map(|l| self.cx.fonts.wrap(l, size, f.display_weight, f.display_letter_spacing_em * size, slot - 10.0)).collect::<Vec<_>>();
-        let mut size = self.fit(labels(), 38.0, slot - 10.0);
-        let mut lines: Vec<Vec<String>> = labels().map(|l| vec![l.to_string()]).collect();
-        if size < 30.0 {
-            for px in (MIN_TEXT as u32..=34).rev() {
-                let two = wrapped(px as f32);
-                if px as f32 > size && two.iter().all(|l| l.len() <= 2 && l.iter().all(|l| self.width(l, px as f32) <= slot - 10.0)) {
-                    (size, lines) = (px as f32, two);
-                    break;
-                }
-            }
-        }
+        let labels: Vec<&str> = s.rows.iter().map(|r| r.label.as_str()).collect();
+        let (size, lines) = self.wrap(&labels, 38.0, slot - 10.0);
         let mut out = Vec::new();
         for (i, line) in lines.iter().enumerate() {
             for (j, l) in line.iter().enumerate() {
@@ -333,11 +342,12 @@ impl DataStory {
                 visible_texts(&self.draw(s, &frame), 1.0, &mut texts);
                 texts.extend([(SAMPLE_Y, &s.sample), (FILTER_Y, &self.filter)].map(|(y, line)| footer(&frame, "", y, line)));
                 let place = format!("chart {} at {t:.1}s", i + 1);
+                // One size serves all the names under a chart, so the longest is the one to shorten.
+                if let Some(a) = texts.iter().filter(|a| a.size < MIN_TEXT).max_by(|a, b| a.width.total_cmp(&b.width)) {
+                    bail!("{place}: {:?} only fits at {:.0} px, too small to read; shorten it or use fewer rows", a.text, a.size);
+                }
                 for (j, a) in texts.iter().enumerate() {
                     let [x0, y0, x1, y1] = ink_box(a);
-                    if a.size < MIN_TEXT {
-                        bail!("{place}: {:?} only fits at {:.0} px, too small to read; shorten it or use fewer rows", a.text, a.size);
-                    }
                     if x0 < X0 - 20.0 || x1 > X1 + 20.0 || y0 < cx.hook_box[3] {
                         bail!("{place}: {:?} runs outside the chart's space; shorten it", a.text);
                     }
@@ -394,5 +404,46 @@ impl Centerpiece for DataStory {
             out.push(fade(kids, shown));
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::manifest::Manifest;
+    use crate::plan::Plan;
+    use std::path::Path;
+
+    fn plan(demo: &str, edit: impl Fn(&mut crate::spec::Spec)) -> anyhow::Result<Plan> {
+        let kit = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+        let mut loaded = crate::spec::load(&kit.join(format!("specs/demo-data-{demo}.json")))?;
+        edit(&mut loaded.spec);
+        Plan::from_loaded(&kit, loaded)
+    }
+
+    #[test]
+    fn a_reel_opens_with_a_number_and_keeps_its_sample_and_filter_up() {
+        for demo in ["columns", "crowd", "lights", "lines", "scale"] {
+            let m = Manifest::build(&plan(demo, |_| {}).unwrap());
+            let number = |t: &&crate::manifest::TextEntry| t.id.starts_with("chart0.") && t.text.chars().all(|c| c.is_ascii_digit() || c == '%');
+            assert!(m.texts.iter().filter(number).any(|t| t.settled_at.is_some_and(|s| s <= 2.0)), "{demo} shows no number by 2 s");
+            let end = m.end_card_start.unwrap() - 0.5;
+            let up = |prefix: &str, at: f32| m.texts.iter().any(|t| t.id.starts_with(prefix) && t.start <= at && t.end > at && t.max_opacity > 0.9);
+            assert!(up("story.filter", 1.0) && up("story.filter", end), "{demo} loses its filter");
+            assert!(up("story.sample", 1.0) && up("story.sample", end), "{demo} loses its sample size");
+        }
+    }
+
+    #[test]
+    fn data_that_would_mislead_or_not_fit_is_refused() {
+        let error = |demo: &str, path: &str, value: serde_json::Value| {
+            let edit = |s: &mut crate::spec::Spec| *s.params.pointer_mut(path).unwrap() = value.clone();
+            format!("{:#}", plan(demo, edit).unwrap_err())
+        };
+        let relabel = |demo: &str, series: &str, label: &str| format!("{:#}", plan(demo, |s| s.data.as_mut().unwrap().series.get_mut(series).unwrap().rows[1].label = label.into()).unwrap_err());
+        assert!(error("lights", "/charts/2", serde_json::json!(null)).contains("no chart draws the series \"level\""));
+        assert!(error("lights", "/charts/1/accent", serde_json::json!("Six for 6")).contains("no row is labelled"));
+        assert!(error("lights", "/charts/1/series", serde_json::json!("perfect")).contains("4 rows"));
+        assert!(error("scale", "/charts/0/max", serde_json::json!(79)).contains("between `min` and `max`"));
+        assert!(relabel("columns", "odds", "Their third competition").contains("too small to read"));
     }
 }

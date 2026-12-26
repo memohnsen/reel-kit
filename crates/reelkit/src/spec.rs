@@ -181,7 +181,8 @@ impl Spec {
             }
             let mut copy = self.copy_lines();
             strings(&self.params, &mut copy);
-            for (text, number) in copy.iter().flat_map(|t| data.unsupported(t).into_iter().map(move |n| (t, n))) {
+            let rules: Vec<f64> = self.params["charts"].as_array().into_iter().flatten().filter_map(|c| c["rule"]["value"].as_f64()).collect();
+            for (text, number) in copy.iter().flat_map(|t| data.unsupported(t, &rules).into_iter().map(move |n| (t, n))) {
                 f.push(Finding::error("data-mismatch", format!("{text:?} says {number}, which no row of the data gives; quote the row as {{series.row}} or correct it")));
             }
         }

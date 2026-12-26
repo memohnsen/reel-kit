@@ -51,6 +51,11 @@ impl Chart for Lines {
         let max = data.iter().map(largest).fold(0.0, f64::max);
         let x = |i: usize| X0 + INSET + (W - 2.0 * INSET) * i as f32 / (n - 1) as f32;
         let y = |v: f64| LINE_BASE - (LINE_BASE - top) * (v / max) as f32;
+        // The baseline of a value `gap` under its point, or over it when the axis is in the way.
+        let under = |v: f64, gap: f32, size: f32| {
+            let below = y(v) + gap + size * 0.73;
+            if below > LINE_BASE - 8.0 { y(v) - gap } else { below }
+        };
         // A point `f` rows along a line, level at each row.
         let along = |s: &Series, f: f32| {
             let i = (f.floor() as usize).min(n - 2);
@@ -99,9 +104,13 @@ impl Chart for Lines {
             for (i, r) in s.rows.iter().enumerate() {
                 let reach = i as f32 / (n - 1) as f32;
                 let arrived = ((if j == 0 { first } else { second } - reach) / 0.06 + 1.0).clamp(0.0, 1.0);
-                // The upper line's values go above it and the lower line's below.
-                let lower = data.get(1 - j).is_some_and(|o| r.value < o.rows[i].value || (j == 1 && r.value == o.rows[i].value));
-                let vy = if lower { y(r.value) + 34.0 + size * 0.73 } else { y(r.value) - 32.0 };
+                // The upper line's values go above it and the lower line's below. On its own, a
+                // line has room below only where it dips.
+                let lower = match data.get(1 - j) {
+                    Some(o) => r.value < o.rows[i].value || (j == 1 && r.value == o.rows[i].value),
+                    _ => i > 0 && i < n - 1 && r.value < s.rows[i - 1].value && r.value < s.rows[i + 1].value,
+                };
+                let vy = if lower { under(r.value, 34.0, size) } else { y(r.value) - 32.0 };
                 let picked = j == 0 && other.is_none() && hot(i).is_some();
                 let shown = arrived * if picked { 0.0 } else if self.highlight.is_empty() && !self.ride { 1.0 } else { everything };
                 if shown > 0.0 {
@@ -116,10 +125,10 @@ impl Chart for Lines {
             if arrived > 0.0 && (self.ride || other.is_none()) {
                 let col = if k + 1 == self.highlight.len() { c.accent } else { c.ink };
                 let size = 92.0;
-                let half = d.width(&main.format(r.value), size) / 2.0;
+                let half = d.number_width(&main.format(r.value), size) / 2.0;
                 // Next to a rising line the value goes underneath.
                 let rising = main.rows.get(i + 1).is_some_and(|next| next.value > r.value);
-                let vy = if rising { y(r.value) + 44.0 + size * 0.73 } else { y(r.value) - 44.0 };
+                let vy = if rising { under(r.value, 44.0, size) } else { y(r.value) - 44.0 };
                 out.push(d.dot(format!("{i}.pick"), x(i), y(r.value), 20.0 * arrived, col).into());
                 out.push(d.number(format!("{i}.picked"), x(i).clamp(X0 + half, X1 - half), vy, &main.format(r.value), size, col, Anchor::Middle).opacity(arrived).into());
             }
@@ -133,7 +142,7 @@ impl Chart for Lines {
                 let row = &main.rows[pos.round() as usize];
                 let (px, py) = along(main, pos);
                 let size = 160.0;
-                let name = X0 + d.width("100%", size) + 20.0;
+                let name = X0 + d.number_width("100%", size) + 24.0;
                 let label = row.note.as_ref().unwrap_or(&row.label);
                 out.push(fade(
                     vec![

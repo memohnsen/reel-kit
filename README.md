@@ -13,7 +13,7 @@ crates/reelkit-cli/  the `reel` binary
 audio/royalty-free/  licensed tracks + LICENSES.md (one `## Track:` entry per usable file)
 ledger/<brand>.jsonl one JSON row per finished reel, newest last
 lint/                athlete-names.deny.txt
-specs/               demo specs (one per centerpiece) and the fake demo capture
+specs/               demo specs (at least one per centerpiece) and the fake demo capture
 samples/             the two acceptance reels: specs and sidecars (the .mp4s and covers are gitignored)
 scripts/             render-demos.sh, reference-mux.sh (the original recipe)
 vendor/svgr/         the drawing library with one change (see its REEL-KIT.md)
@@ -94,6 +94,7 @@ reel render --brand atlas --centerpiece chart-build --slug weekly-reps \
 | `slug` | lowercase-dash name of the files |
 | `centerpiece`, `params` | registry id and its parameters (see the header of its file) |
 | `hook` | `[{text, accent?}]`; on screen from frame 0, settled before 1.0 s. With no `accent` flags the last line takes the accent |
+| `data` | the numbers of a `data-story` reel, with their sample sizes (see MeetCal data reels) |
 | `beats` | later headlines: `[{at?, lines: [...]}]`, default every 4.5 s |
 | `captures` | `[{id, path, crop?, role}]`; params refer to them as `capture:<id>` |
 | `names` | required: `none`, `demo` or `blurred` (`real` is refused) |
@@ -140,11 +141,56 @@ scripts/render-demos.sh                every demo spec, against a scratch ledger
 | `slot-match-cut` | real screenshot crops flip past, a pointer clicks a real action and the app's real confirmation shows, then one real card lifts out and match-cuts into its exact slot on a second real capture (one card, never a whole grid) |
 | `clean-tiles-snap` | real capture layers (a sheet, then the app) step through real frames under an eased camera while a pointer clicks into the edited cells; one new blue tile per round leaves the edited cell, arcs and snaps into an editorial tally of clean and jerk tiles beside the capture, the clean total steps up and the jerk tiles stay put |
 | `tempo-rest-drop` | split screen, coach console above and athlete iPhone (unaltered bezel) below: a pointer clicks through real console frames crossfaded at one scroll position (real popups drawn past the panel edge, held drags), then crops of the values it set lift off the panel toward the viewer, drop on an arc into the phone and land with a squash and an accent ring as the phone switches to its real after-frame, wave by wave; then the camera pushes in on the phone |
+| `data-story` | MeetCal data reels without new code: one chart per headline from 14 chart types, drawn from the spec's `data` block (see below) |
 
 Every centerpiece file starts with a "How to remix" section listing the
 parameters that change its look. Lint refuses a centerpiece used in either of
 the brand's last two ledger rows (`--allow-repeat-centerpiece` overrides it
 loudly and records the override).
+
+## MeetCal data reels
+
+`data-story` needs a spec and no Rust. Copy the `specs/demo-data-*.json` whose charts are
+closest, put your numbers in `data`, and pick one chart per headline in `params.charts`
+(`null` keeps a chart up for another headline).
+
+```json
+"data": {
+  "filter": "Open classes at 44 national meets since 2013",
+  "series": {
+    "leaders": {
+      "counted": "classes",
+      "rows": [
+        { "label": "Best snatch", "count": 470, "n": 599 },
+        { "label": "Best clean and jerk", "count": 529, "n": 616 }
+      ]
+    }
+  }
+},
+"params": { "charts": [{ "kind": "share-bars", "series": "leaders" }] },
+"hook": [{ "text": "Lead the snatch and" }, { "text": "you win {leaders.Best snatch} of the time." }]
+```
+
+- Write each number once, in `data`. Headlines quote it as `{series.row}`, so changing the
+  data changes both. A typed percentage, "1 in 4" or `12,367` that no row gives is refused
+  (what a row leaves over counts too: 36% missed, from 64% made).
+- Every row needs its sample size. It stays on screen under the chart, with the `filter`.
+- `reel check` refuses data that would not read: labels that shrink below 24 px or land on
+  each other, parts that do not add up to 100%, a series no chart draws.
+- The chart a reel opens on is what may not repeat within two reels. The ledger records it,
+  e.g. `data-story:columns`.
+
+| Demo spec | Charts, in order |
+| --- | --- |
+| `demo-data-lights` | `attempt-lights`, `ring`, `share-bars` |
+| `demo-data-columns` | `columns` with a hopping ball, `flow`, `histogram` with a zoom |
+| `demo-data-crowd` | `crowd`, `count-dots`, `one-in-n` |
+| `demo-data-lines` | `lines` with a ride and a second line, `stacks` |
+| `demo-data-scale` | `scale` with a rule, `near-tie`, `bars` |
+
+The header of `centerpieces/data_story/mod.rs` lists every chart's settings, and `data.rs`
+the data block's. For a new chart, add a type there that implements `Chart` and name it in
+`ChartSpec`; it gets the checks, the sample size and the filter with nothing else to write.
 
 ## Adding a centerpiece
 
@@ -219,7 +265,8 @@ dimmed MeetCal tile; anything in the top 250 px, bottom 400 px or right of
 x=960 (manifest bounds and pixels); a denied athlete name (manifest and OCR of
 `names: "none"` captures); `names` missing or `real`; em dashes, hashtags,
 "official", slogan lines, "lifters" on MeetCal; a centerpiece from the brand's
-last 2 reels; a frame differing from the previous by 20 or more.
+last 2 reels, or a data story opening on the same chart as one of them; a number in a data
+story's copy that its data does not give; a frame differing from the previous by 20 or more.
 
 WARN: shorter than 7 s; anything under Pacing below; more than 3 lines in a beat; end card shorter
 than 1.8 s; frame difference 12 to 20; the words all, every, first, only, most;
