@@ -1,0 +1,156 @@
+{
+  "brand": "atlas",
+  "slug": "demo-cell-breakdown",
+  "centerpiece": "cell-breakdown",
+  "hook": [
+    {
+      "text": "Setup line"
+    },
+    {
+      "text": "Punch line",
+      "accent": true
+    }
+  ],
+  "captures": [
+    {
+      "id": "before",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "after",
+      "path": "captures/tempo-rest-drop/console-after.png",
+      "role": "stand-in console after"
+    }
+  ],
+  "params": {
+    "layers": [
+      {
+        "frames": [
+          {
+            "at": 0,
+            "media": "capture:before"
+          },
+          {
+            "at": 4.6,
+            "media": "capture:after",
+            "fade": 0.2
+          }
+        ],
+        "keys": [
+          {
+            "at": 0,
+            "x": 100,
+            "y": 640,
+            "w": 850,
+            "crop": [
+              320,
+              350,
+              1500,
+              470
+            ]
+          },
+          {
+            "at": 1.4,
+            "dur": 1.2,
+            "crop": [
+              1600,
+              505,
+              220,
+              106
+            ]
+          }
+        ],
+        "show": [
+          0.2,
+          0.5,
+          99,
+          1
+        ],
+        "pops": [
+          {
+            "at": 4.6,
+            "media": "capture:after",
+            "rect": [
+              1640,
+              530,
+              120,
+              70
+            ]
+          }
+        ]
+      }
+    ],
+    "pointers": [
+      {
+        "at": 2.4,
+        "out": 5.4,
+        "from": [
+          800,
+          1300
+        ],
+        "stops": [
+          {
+            "x": 560,
+            "y": 880,
+            "at": 3.4,
+            "move": 0.8,
+            "click": true
+          },
+          {
+            "x": 820,
+            "y": 960,
+            "at": 5.0,
+            "move": 0.6
+          }
+        ]
+      }
+    ],
+    "marks": {
+      "at": 5.4,
+      "y": 1085,
+      "dim": [
+        7.0,
+        7.8
+      ],
+      "items": [
+        {
+          "x0": 332,
+          "x1": 425,
+          "label": "Down"
+        },
+        {
+          "x0": 440,
+          "x1": 530,
+          "label": "Pause",
+          "accentAt": 7.4
+        },
+        {
+          "x0": 545,
+          "x1": 640,
+          "label": "Up"
+        }
+      ]
+    },
+    "rows": [
+      {
+        "at": 6.0,
+        "x": 100,
+        "y": 1400,
+        "label": "Seconds per rep",
+        "lhs": "5",
+        "rest": " x 3 = ",
+        "result": "15",
+        "lhsAfter": "6",
+        "resultAfter": "18",
+        "swapAt": 7.4,
+        "resultAt": 7.8,
+        "was": "was 15"
+      }
+    ]
+  },
+  "names": "demo",
+  "demoData": true,
+  "duration": 13,
+  "out": "../out/demos"
+}

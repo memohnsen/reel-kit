@@ -1,20 +1,224 @@
 {
   "brand": "atlas",
+  "slug": "demo-filmstrip-rewind",
   "centerpiece": "filmstrip-rewind",
-  "duration": 10,
   "hook": [
     {
       "text": "Setup line"
     },
     {
-      "accent": true,
-      "text": "Punch line"
+      "text": "Punch line",
+      "accent": true
     }
   ],
-  "names": "none",
-  "out": "../out/demos",
+  "captures": [
+    {
+      "id": "before",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "after",
+      "path": "captures/tempo-rest-drop/console-after.png",
+      "role": "stand-in console after"
+    },
+    {
+      "id": "list",
+      "path": "captures/demo-meet-list.png",
+      "role": "generated stand-in capture (DEMO)"
+    },
+    {
+      "id": "face",
+      "path": "captures/device-handoff/w-face.png",
+      "role": "generated stand-in marked DEMO"
+    },
+    {
+      "id": "set-logged",
+      "path": "captures/device-handoff/w-set-logged.png",
+      "role": "generated stand-in marked DEMO"
+    },
+    {
+      "id": "finish",
+      "path": "captures/device-handoff/w-finish.png",
+      "role": "generated stand-in marked DEMO"
+    },
+    {
+      "id": "complete",
+      "path": "captures/device-handoff/w-complete.png",
+      "role": "generated stand-in marked DEMO"
+    }
+  ],
   "params": {
-    "label": "Replace me"
+    "tabs": {
+      "y": 1100,
+      "until": 2.6,
+      "labels": [
+        "Mon",
+        "Wed",
+        "Fri"
+      ],
+      "headers": [
+        "Lift",
+        "Sets",
+        "Reps",
+        "Load"
+      ],
+      "clicks": [
+        {
+          "at": 0.9,
+          "tab": 1
+        },
+        {
+          "at": 1.7,
+          "tab": 2
+        }
+      ],
+      "cursorFrom": [
+        700,
+        1300
+      ],
+      "gridTop": 640
+    },
+    "editor": {
+      "frames": [
+        {
+          "at": 0,
+          "media": "capture:before"
+        },
+        {
+          "at": 9.4,
+          "media": "capture:after",
+          "fade": 0.2
+        }
+      ],
+      "keys": [
+        {
+          "at": 0,
+          "x": 100,
+          "y": 660,
+          "w": 850,
+          "crop": [
+            320,
+            350,
+            1500,
+            470
+          ],
+          "opacity": 0
+        },
+        {
+          "at": 2.4,
+          "dur": 0.4,
+          "opacity": 1
+        },
+        {
+          "at": 4.6,
+          "dur": 0.6,
+          "w": 420
+        },
+        {
+          "at": 8.6,
+          "dur": 0.6,
+          "y": 1200,
+          "w": 850
+        }
+      ],
+      "pops": [
+        {
+          "at": 9.4,
+          "media": "capture:after",
+          "rect": [
+            1640,
+            530,
+            120,
+            70
+          ]
+        }
+      ]
+    },
+    "cursor": {
+      "from": [
+        800,
+        1300
+      ],
+      "to": [
+        620,
+        800
+      ],
+      "at": 3.0,
+      "arrive": 3.9,
+      "press": 4.2,
+      "out": 4.9
+    },
+    "panel": {
+      "frames": [
+        {
+          "at": 0,
+          "media": "capture:list"
+        }
+      ],
+      "keys": [
+        {
+          "at": 0,
+          "x": 980,
+          "y": 660,
+          "w": 400,
+          "crop": [
+            0,
+            0,
+            1000,
+            1560
+          ]
+        },
+        {
+          "at": 4.6,
+          "dur": 0.6,
+          "x": 540
+        }
+      ],
+      "entryOrigin": [
+        30,
+        40
+      ],
+      "listTop": 20
+    },
+    "strip": {
+      "frames": [
+        "capture:face",
+        "capture:set-logged",
+        "capture:finish",
+        "capture:complete"
+      ],
+      "at": 5.8,
+      "x": 300,
+      "w": 420,
+      "view": [
+        640,
+        1160
+      ],
+      "focusY": 900,
+      "moves": [
+        {
+          "at": 6.6,
+          "dur": 0.8,
+          "to": 3
+        },
+        {
+          "at": 7.7,
+          "dur": 0.6,
+          "to": 1
+        }
+      ],
+      "dock": {
+        "at": 8.7,
+        "dur": 0.6,
+        "x": 400,
+        "y": 660,
+        "w": 300
+      }
+    }
   },
-  "slug": "demo-filmstrip-rewind"
+  "names": "demo",
+  "demoData": true,
+  "duration": 14,
+  "out": "../out/demos"
 }

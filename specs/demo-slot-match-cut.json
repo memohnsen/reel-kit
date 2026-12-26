@@ -1,0 +1,106 @@
+{
+  "brand": "meetcal",
+  "slug": "demo-slot-match-cut",
+  "centerpiece": "slot-match-cut",
+  "hook": [
+    {
+      "text": "Setup line"
+    },
+    {
+      "text": "Punch line",
+      "accent": true
+    }
+  ],
+  "captures": [
+    {
+      "id": "before",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "list",
+      "path": "captures/demo-meet-list.png",
+      "role": "generated stand-in capture (DEMO)"
+    },
+    {
+      "id": "face",
+      "path": "captures/device-handoff/w-face.png",
+      "role": "generated stand-in marked DEMO"
+    },
+    {
+      "id": "finish",
+      "path": "captures/device-handoff/w-finish.png",
+      "role": "generated stand-in marked DEMO"
+    }
+  ],
+  "params": {
+    "rect": [
+      100,
+      650,
+      540
+    ],
+    "papers": [
+      {
+        "capture": "capture:face",
+        "center": [
+          320,
+          880
+        ],
+        "w": 330,
+        "rot": -7,
+        "at": 0.3
+      },
+      {
+        "capture": "capture:finish",
+        "center": [
+          600,
+          1040
+        ],
+        "w": 330,
+        "rot": 6,
+        "at": 0.8
+      }
+    ],
+    "detail": "capture:list",
+    "detailAt": 2.6,
+    "card": [
+      30,
+      540,
+      940,
+      220
+    ],
+    "highlightAt": 3.4,
+    "cursor": {
+      "from": [
+        800,
+        1400
+      ],
+      "to": [
+        560,
+        1000
+      ],
+      "at": 3.6,
+      "arrive": 4.6,
+      "press": 4.8,
+      "out": 5.6
+    },
+    "saved": "capture:list",
+    "savedAt": 4.95,
+    "slot": {
+      "capture": "capture:before",
+      "rect": [
+        340,
+        460,
+        1400,
+        340
+      ]
+    },
+    "liftAt": 6.2,
+    "flyAt": 6.6,
+    "landAt": 7.6
+  },
+  "names": "demo",
+  "demoData": true,
+  "duration": 11,
+  "out": "../out/demos"
+}
