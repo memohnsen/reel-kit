@@ -144,6 +144,8 @@ pub enum EndCardKind {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct EndCardTokens {
+    /// The end card owns the last this-many seconds.
+    pub seconds: f32,
     pub kind: EndCardKind,
     pub logo: String,
     pub wordmark: Option<String>,

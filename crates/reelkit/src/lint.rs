@@ -3,13 +3,14 @@
 
 use crate::brand::{BrandId, EndCardKind, Tokens};
 use crate::color::{Rgb, hue_distance, hue_of};
-use crate::components::endcard::EndCard;
+use crate::components::endcard::{EndCard, STAGE_OUT_LEAD};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP, violates, zones_hit};
 use crate::findings::Finding;
 use crate::ledger::LedgerRow;
 use crate::manifest::{Manifest, VISIBLE};
 use crate::spec::Spec;
 use serde::Serialize;
+use std::collections::BTreeMap;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -126,14 +127,74 @@ pub fn lint_track(track: Option<&str>, ledger: &[LedgerRow]) -> Vec<Finding> {
     }
 }
 
+/// The longest reel, the shortest, and the shortest with more than one headline.
+pub const MAX_SECONDS: f32 = 30.0;
+pub const MIN_SECONDS: f32 = 7.0;
+pub const MIN_MULTI_BEAT_SECONDS: f32 = 18.0;
+/// A headline stays this long, or this long when something is pressed under it.
+pub const MIN_BEAT_SECONDS: f32 = 4.0;
+pub const MIN_CLICK_BEAT_SECONDS: f32 = 6.0;
+/// After a press, nothing else happens for this long.
+pub const MIN_CLICK_HOLD_SECONDS: f32 = 1.0;
+/// Timing slack: a frame of rounding either way.
+const SLACK: f32 = 2.0 / 30.0;
+
+pub fn lint_length(seconds: f32) -> Option<Finding> {
+    if seconds > MAX_SECONDS + SLACK {
+        Some(Finding::error("length", format!("duration {seconds:.2}s is longer than {MAX_SECONDS:.0}s")))
+    } else if seconds < MIN_SECONDS {
+        Some(Finding::warn("length", format!("duration {seconds:.2}s is shorter than {MIN_SECONDS:.0}s")))
+    } else {
+        None
+    }
+}
+
+/// Maddisen's pacing rules (Dec 18, 2026): time to read every headline and to see what
+/// every press did. They warn, so a deliberate quick beat is possible.
+pub fn lint_pacing(m: &Manifest) -> Vec<Finding> {
+    let mut f = Vec::new();
+    // The last headline leaves with the stage, just before the end card.
+    let stage_out = m.end_card_start.map_or(m.duration, |s| s - STAGE_OUT_LEAD);
+    // When each headline shows. A beat may be left without lines, so indexes can skip.
+    let mut beats: BTreeMap<usize, (f32, f32)> = BTreeMap::new();
+    for e in &m.texts {
+        let Some(beat) = e.id.strip_prefix("hook.b").and_then(|id| id.split('.').next()?.parse().ok()) else { continue };
+        let (start, end) = beats.entry(beat).or_insert((e.start, e.end));
+        *start = start.min(e.start);
+        *end = end.max(e.end);
+    }
+    let beats: Vec<(f32, f32)> = beats.into_values().collect();
+    if beats.len() > 1 && m.duration < MIN_MULTI_BEAT_SECONDS - SLACK {
+        f.push(Finding::warn("pacing-length", format!("{} headlines in {:.1}s; a reel with several usually needs {MIN_MULTI_BEAT_SECONDS:.0} to {MAX_SECONDS:.0}s", beats.len(), m.duration)));
+    }
+    for (i, &(start, gone)) in beats.iter().enumerate() {
+        let end = beats.get(i + 1).map_or(stage_out, |next| next.0).min(gone);
+        let pressed = m.clicks.iter().any(|c| (start..end).contains(c));
+        let (min, why) = if pressed { (MIN_CLICK_BEAT_SECONDS, " because something is pressed under it") } else { (MIN_BEAT_SECONDS, "") };
+        if end - start < min - SLACK {
+            f.push(Finding::warn("pacing-beat", format!("headline {} is up for {:.1}s ({start:.1} to {end:.1}s); give it {min:.0}s or more{why}", i + 1, end - start)));
+        }
+    }
+    let mut clicks = m.clicks.clone();
+    clicks.sort_by(f32::total_cmp);
+    for (i, &click) in clicks.iter().enumerate() {
+        let next_beat = beats.iter().map(|b| b.0).find(|s| *s > click).unwrap_or(stage_out);
+        let (next, what) = match clicks.get(i + 1) {
+            Some(&c) if c < next_beat => (c, "the next press"),
+            _ if next_beat < stage_out => (next_beat, "the next headline"),
+            _ => (stage_out, "the end card"),
+        };
+        if next - click < MIN_CLICK_HOLD_SECONDS - SLACK {
+            f.push(Finding::warn("pacing-hold", format!("the press at {click:.1}s is followed by {what} {:.1}s later; hold the result for 1 to 1.5s", next - click)));
+        }
+    }
+    f
+}
+
 pub fn lint_manifest(m: &Manifest, tokens: &Tokens) -> Vec<Finding> {
     let mut f = Vec::new();
-    let dur = m.duration;
-    if dur >= 20.0 {
-        f.push(Finding::error("length", format!("duration {dur:.2}s is 20s or longer")));
-    } else if !(7.0..=15.0).contains(&dur) {
-        f.push(Finding::warn("length", format!("duration {dur:.2}s is outside the ideal 7 to 15s")));
-    }
+    f.extend(lint_length(m.duration));
+    f.extend(lint_pacing(m));
     match m.hook_settled {
         Some(s) if s <= 1.0 + 1e-3 => {}
         Some(s) => f.push(Finding::error("hook-late", format!("the hook is fully on screen only at {s:.2}s; it must be readable by 1.0s"))),
@@ -314,11 +375,7 @@ pub fn lint_format(path: &Path, meas: &mut Measurements) -> Vec<Finding> {
     if moov_before_mdat(path) == Some(false) {
         f.push(Finding::warn("format", "not faststart (moov after mdat)"));
     }
-    if p.duration >= 20.0 {
-        f.push(Finding::error("length", format!("duration {:.2}s is 20s or longer", p.duration)));
-    } else if !(7.0..=15.0).contains(&p.duration) {
-        f.push(Finding::warn("length", format!("duration {:.2}s is outside the ideal 7 to 15s", p.duration)));
-    }
+    f.extend(lint_length(p.duration));
     match (&p.audio_codec, &p.audio_rate) {
         (None, _) => f.push(Finding::error("audio-missing", "no audio stream")),
         (Some(c), r) => {

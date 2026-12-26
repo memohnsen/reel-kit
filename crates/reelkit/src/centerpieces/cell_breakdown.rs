@@ -502,6 +502,10 @@ impl CellBreakdown {
 }
 
 impl Centerpiece for CellBreakdown {
+    fn clicks(&self) -> Vec<f32> {
+        self.p.pointers.iter().flat_map(|p| &p.stops).filter(|s| s.click).map(|s| s.at).collect()
+    }
+
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
         let t = cx.t;
         let mut v = Vec::new();

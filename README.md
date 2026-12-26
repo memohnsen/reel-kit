@@ -75,7 +75,8 @@ High yuv420p with faststart, cuts a licensed track to -14 LUFS alongside, export
 `<slug>.cover.png` at 1500 ms, writes `<slug>.manifest.json` and
 `<slug>.reel.json` (`thumbnailOffset: 1500`, track, spec hash, lint result),
 lints the file and, only when lint passes, appends to `ledger/<brand>.jsonl`.
-On a 4-core Linux machine a 10 to 12 s reel takes about 5 to 15 s.
+A 10 to 12 s reel takes about 2 to 4 s on a 6-core Apple M5 Pro and 5 to 15 s on a
+4-core Linux machine.
 
 Without a spec file:
 
@@ -93,10 +94,10 @@ reel render --brand atlas --centerpiece chart-build --slug weekly-reps \
 | `slug` | lowercase-dash name of the files |
 | `centerpiece`, `params` | registry id and its parameters (see the header of its file) |
 | `hook` | `[{text, accent?}]`; on screen from frame 0, settled before 1.0 s. With no `accent` flags the last line takes the accent |
-| `beats` | later headlines: `[{at?, lines: [...]}]`, default every 2.8 s |
+| `beats` | later headlines: `[{at?, lines: [...]}]`, default every 4.5 s |
 | `captures` | `[{id, path, crop?, role}]`; params refer to them as `capture:<id>` |
 | `names` | required: `none`, `demo` or `blurred` (`real` is refused) |
-| `duration` | seconds (lint: ERROR at 20 s, WARN outside 7 to 15 s) |
+| `duration` | seconds, up to 30; 18 to 30 for a reel with several headlines (see Pacing) |
 | `track`, `trackStart` | a track id from `reel tracks` (default: auto pick) and its start offset |
 | `audioFile` | Maddisen's own track or voice instead of the library |
 | `out` | output folder, relative to the spec |
@@ -193,7 +194,7 @@ clips applied), the end card start and the pill's settle time. The encoded file
 is then checked with ffprobe, EBU R128 and pixel sampling (captures, icons and
 logos are excluded from the hue check using the manifest's image rects).
 
-ERROR: length 20 s or more; not 1080x1920 / 30 fps / H.264; no audio; audio not
+ERROR: longer than 30 s; not 1080x1920 / 30 fps / H.264; no audio; audio not
 AAC 48 kHz; loudness outside -14 +/- 1.5 LUFS; true peak above -1.0 dBTP; hook
 not settled by 1.0 s; a hook line on a box or pill; any colour off the brand
 palette (manifest and pixels); no end card, missing logo/wordmark/pill, pill
@@ -204,15 +205,30 @@ x=960 (manifest bounds and pixels); a denied athlete name (manifest and OCR of
 "official", slogan lines, "lifters" on MeetCal; a centerpiece from the brand's
 last 2 reels; a frame differing from the previous by 20 or more.
 
-WARN: length outside 7 to 15 s; more than 3 lines in a beat; end card shorter
+WARN: shorter than 7 s; anything under Pacing below; more than 3 lines in a beat; end card shorter
 than 1.8 s; frame difference 12 to 20; the words all, every, first, only, most;
 a track from the brand's last 3 reels. Every report also reminds you to check
 captures for USAW, WSO and host logos by eye.
 
+### Pacing
+
+Maddisen's rule since Dec 18, 2026 is to slow down. `reel check`, `reel draft` and
+`reel render` warn, before drawing anything, when:
+
+- a headline is up for less than 4 s, or less than 6 s when something is pressed under it
+- the next press, headline or end card comes less than 1 s after a press (aim for 1 to 1.5 s)
+- a reel with several headlines is shorter than 18 s
+
+These are warnings, so fix them by giving the beat more time or cutting a screen, not by
+speeding the motion up. The kit knows about presses only when the centerpiece reports
+them: implement `clicks()` in any centerpiece with a pointer or a button press. It cannot
+judge how fast a cursor or camera moves, so watch the draft for that.
+
 ## Brand rules the components enforce
 
 - Atlas: canvas #080808, nothing behind it; IBM Plex Sans 400/600/700 only;
-  accent #7ea6f5 only (charts too); end card = logo, "Atlas", "Open Atlas" pill.
+  accent #7ea6f5 only (charts too); end card = logo, "Atlas", "Open Atlas" pill, held
+  2.6 s.
 - MeetCal: ink #0C0B10 with one faint static coral glow near the top; Inter 800 at
   -0.025em only; coral #FA7275 (deep coral #E4484D only as the pill gradient end);
   end card = full-brightness white logo tile (spring pop) and "meetcal.app" pill.

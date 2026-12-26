@@ -16,7 +16,7 @@ reel lint <file.mp4> --brand atlas|meetcal [--new]
 reel centerpieces | reel tracks | reel new-centerpiece <id> --brand <b>
 reel selftest                   # every guardrail fails for its reason (~1 min)
 scripts/render-demos.sh         # all demo specs against a scratch ledger
-cargo test --release            # 13 tests, including the spec-level selftest
+cargo test --release            # 14 tests, including the spec-level selftest
 ```
 
 ## Acceptance status
@@ -28,7 +28,7 @@ cargo test --release            # 13 tests, including the spec-level selftest
 | 2 | MeetCal sample (`samples/meetcal/`, countup-calendar, 11 s) | PASS, 0 errors / 0 warnings; mixkit-1024 at -14.2 LUFS, -1.8 dBTP; max frame diff 3.8; cover at 1500 ms |
 | 3 | logo-snap reusable | `specs/demo-logo-snap-three-icons.json`: 3 different icons, 3 depth layers, 3 full-width tiles, other timings, no code change |
 | 4 | Five seed centerpieces + demo specs | all six registered (five seeds + the countup-calendar composite), each with a demo spec that renders and passes |
-| 5 | Lint catches failures | `reel selftest`: 17 spec cases (too long, wrong accent, missing end card, bottom zone, right edge, repeated centerpiece, undeclared names, real names, denied name, em dash, hashtag, slogan, "official", "lifters", unknown centerpiece, superlative WARN, good baseline) and 6 synthetic bad videos (21 s, no audio, hard cut, pixels in the bottom 400 px, green pixels, wrong size) |
+| 5 | Lint catches failures | `reel selftest`: 20 spec cases (too long, rushed headlines, wrong accent, missing end card, bottom zone, right edge, repeated centerpiece, undeclared names, real names, denied name, em dash, hashtag, slogan, "official", "lifters", unknown centerpiece, superlative WARN, good baseline) and 6 synthetic bad videos (31 s, no audio, hard cut, pixels in the bottom 400 px, green pixels, wrong size) |
 | 6 | Ledger seeded, render appends, repeat refused | seeded from the format logs; samples appended; the selftest renders a demo twice against a scratch ledger and the second run is refused (`centerpiece-repeat`) before rendering |
 | 7 | Commits, renders gitignored | done (`.mp4`, covers, manifests, `.work/`, `out/`, `.cache/` ignored; specs and sidecars committed). Published at github.com/memohnsen/reel-kit (public) without the Mixkit mp3s or the store icons; see README, "Files you download yourself" |
 

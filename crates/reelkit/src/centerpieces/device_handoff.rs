@@ -569,6 +569,10 @@ impl DeviceHandoff {
 }
 
 impl Centerpiece for DeviceHandoff {
+    fn clicks(&self) -> Vec<f32> {
+        self.p.pulses.clone()
+    }
+
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
         let t = cx.t;
         let mut v = self.phone_nodes(t);

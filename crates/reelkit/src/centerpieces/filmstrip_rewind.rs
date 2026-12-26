@@ -774,6 +774,10 @@ impl FilmstripRewind {
 }
 
 impl Centerpiece for FilmstripRewind {
+    fn clicks(&self) -> Vec<f32> {
+        self.p.tabs.iter().flat_map(|t| t.clicks.iter().map(|c| c.at)).chain(self.p.cursor.iter().map(|c| c.press)).collect()
+    }
+
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
                 let t = cx.t;
         let mut v = Vec::new();

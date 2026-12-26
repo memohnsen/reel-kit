@@ -228,6 +228,10 @@ impl SlotMatchCut {
 }
 
 impl Centerpiece for SlotMatchCut {
+    fn clicks(&self) -> Vec<f32> {
+        vec![self.p.cursor.press]
+    }
+
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
         let p = &self.p;
         let t = cx.t;
