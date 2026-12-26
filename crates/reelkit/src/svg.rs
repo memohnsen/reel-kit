@@ -61,16 +61,17 @@ impl<'r> SvgWriter<'r> {
         let inner_world = world.then(g.transform);
         let children = self.nodes(&g.children, inner_world, frame, ctx);
         let transform = g.transform.svg();
+        let key = opacity_key(&g.children);
         match g.clip {
             Some(c) => {
                 let id = self.id("clip");
                 let url = format!("url(#{id})");
-                fframes::svgr!(<g transform={transform} opacity={g.opacity}>
+                fframes::svgr!(<g id={key.clone()} transform={transform} opacity={g.opacity}>
                     <defs><clipPath id={id}><rect x={c.x} y={c.y} width={c.w.max(0.0)} height={c.h.max(0.0)} rx={c.rx} /></clipPath></defs>
-                    <g clip-path={url}>{children}</g>
+                    <g id={key} clip-path={url}>{children}</g>
                 </g>)
             }
-            None => fframes::svgr!(<g transform={transform} opacity={g.opacity}>{children}</g>),
+            None => fframes::svgr!(<g id={key} transform={transform} opacity={g.opacity}>{children}</g>),
         }
     }
 
@@ -130,6 +131,31 @@ impl<'r> SvgWriter<'r> {
         };
         fframes::svgr!(<image href={href} x={i.x} y={i.y} width={i.w} height={i.h} preserveAspectRatio="none" opacity={i.opacity} />)
     }
+}
+
+/// The renderer reuses the pixels of a clipped or translucent group while its hash holds, and that
+/// hash leaves out every opacity inside it. It does include the id, so the opacities go there;
+/// without them a fade inside a still group freezes on its first frame or flickers.
+fn opacity_key(nodes: &[Node]) -> String {
+    fn add(nodes: &[Node], key: &mut String) {
+        for n in nodes {
+            let o = match n {
+                Node::Rect(r) => r.opacity,
+                Node::Text(t) => t.opacity,
+                Node::Image(i) => i.opacity,
+                Node::Path(p) => p.opacity,
+                Node::Glow(g) => g.opacity,
+                Node::Group(g) => {
+                    add(&g.children, key);
+                    g.opacity
+                }
+            };
+            key.push_str(&format!("-{:x}", (o * 1000.0).round() as u32));
+        }
+    }
+    let mut key = String::from("o");
+    add(nodes, &mut key);
+    key
 }
 
 pub fn mip_name(name: &str, level: u32) -> String {
