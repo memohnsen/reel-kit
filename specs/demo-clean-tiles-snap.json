@@ -2,24 +2,151 @@
   "brand": "atlas",
   "slug": "demo-clean-tiles-snap",
   "centerpiece": "clean-tiles-snap",
-  "hook": [{"text": "Setup line"}, {"text": "Punch line", "accent": true}],
-  "captures": [{"id": "list", "path": "captures/demo-meet-list.png", "role": "generated stand-in capture (DEMO)"}],
+  "hook": [
+    {
+      "text": "Setup line"
+    },
+    {
+      "text": "Punch line",
+      "accent": true
+    }
+  ],
+  "captures": [
+    {
+      "id": "before",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "after",
+      "path": "captures/tempo-rest-drop/console-after.png",
+      "role": "stand-in console after"
+    }
+  ],
   "params": {
     "layers": [
-      {"frames": [{"at": 0.0, "media": "capture:list"}],
-       "keys": [{"at": 0.0, "x": 100, "y": 620, "w": 850, "crop": [0, 0, 1000, 300]}, {"at": 1.6, "dur": 0.6, "crop": [0, 0, 600, 180]}],
-       "show": [-1.0, 0.01, 99.0, 1.0],
-       "pops": [{"at": 2.6, "media": "capture:list", "rect": [40, 40, 400, 80]}]}
+      {
+        "frames": [
+          {
+            "at": 0,
+            "media": "capture:before"
+          },
+          {
+            "at": 4.2,
+            "media": "capture:after"
+          }
+        ],
+        "keys": [
+          {
+            "at": 0,
+            "x": 100,
+            "y": 640,
+            "w": 850,
+            "crop": [
+              320,
+              480,
+              1500,
+              420
+            ]
+          },
+          {
+            "at": 1.4,
+            "dur": 0.9,
+            "crop": [
+              1000,
+              520,
+              860,
+              240.8
+            ]
+          }
+        ],
+        "show": [
+          0.2,
+          0.5,
+          99,
+          1
+        ],
+        "pops": [
+          {
+            "at": 4.2,
+            "media": "capture:after",
+            "rect": [
+              1640,
+              530,
+              120,
+              70
+            ]
+          }
+        ]
+      }
     ],
-    "pointer": {"at": 0.3, "out": 2.8, "from": [400, 1000],
-                "stops": [{"x": 500, "y": 700, "at": 1.2, "move": 0.6}, {"x": 500, "y": 700, "at": 2.3, "move": 0.01, "click": true}]},
-    "tally": {"x": 100, "y": 1010, "at": 0.6, "caption": "Count per set", "roundLabel": "Round", "rounds": 2,
-              "cleans": 2, "jerks": 1, "snaps": [{"at": 3.0, "from": [500, 700]}, {"at": 3.3, "from": [500, 700]}],
-              "cleanLabel": "Cleans", "jerkLabel": "Jerks", "cleanLetter": "C", "jerkLetter": "J",
-              "before": 4, "after": 6, "jerkTotal": 2, "resultAt": 4.0}
+    "pointers": [
+      {
+        "at": 2.2,
+        "out": 4.8,
+        "from": [
+          500,
+          1000
+        ],
+        "stops": [
+          {
+            "x": 780,
+            "y": 690,
+            "at": 3.0,
+            "move": 0.7
+          },
+          {
+            "x": 780,
+            "y": 690,
+            "at": 3.4,
+            "move": 0.01,
+            "click": true
+          }
+        ]
+      }
+    ],
+    "tally": {
+      "at": 1.0,
+      "bottom": 1440,
+      "stacks": [
+        {
+          "x": 100,
+          "label": "Cleans",
+          "perRound": 2,
+          "total": 4
+        },
+        {
+          "x": 520,
+          "label": "Jerks",
+          "perRound": 1,
+          "total": 2
+        }
+      ],
+      "grows": 0,
+      "rounds": 2,
+      "tileH": 50,
+      "snaps": [
+        {
+          "at": 5.0,
+          "from": [
+            780,
+            690
+          ]
+        },
+        {
+          "at": 5.4,
+          "from": [
+            780,
+            690
+          ]
+        }
+      ],
+      "after": 6,
+      "resultAt": 6.2
+    }
   },
   "names": "demo",
   "demoData": true,
-  "duration": 9,
+  "duration": 11,
   "out": "../out/demos"
 }

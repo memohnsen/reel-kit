@@ -1,20 +1,159 @@
 {
   "brand": "atlas",
+  "slug": "demo-kg-odometer",
   "centerpiece": "kg-odometer",
-  "duration": 10,
   "hook": [
     {
       "text": "Setup line"
     },
     {
-      "accent": true,
-      "text": "Punch line"
+      "text": "Punch line",
+      "accent": true
     }
   ],
-  "names": "none",
-  "out": "../out/demos",
+  "captures": [
+    {
+      "id": "before",
+      "path": "captures/tempo-rest-drop/console-before.png",
+      "role": "stand-in console"
+    },
+    {
+      "id": "after",
+      "path": "captures/tempo-rest-drop/console-after.png",
+      "role": "stand-in console after"
+    },
+    {
+      "id": "list",
+      "path": "captures/demo-meet-list.png",
+      "role": "generated stand-in capture (DEMO)"
+    }
+  ],
   "params": {
-    "label": "Replace me"
+    "states": {
+      "a": {
+        "card": "capture:before",
+        "kg": 95,
+        "chip": [
+          340,
+          370,
+          420,
+          62
+        ]
+      },
+      "b": {
+        "card": "capture:after",
+        "kg": 102,
+        "chip": [
+          340,
+          370,
+          420,
+          62
+        ]
+      }
+    },
+    "initial": "a",
+    "card": {
+      "crop": [
+        320,
+        350,
+        1500,
+        470
+      ],
+      "x": 100,
+      "y": 1160,
+      "w": 850,
+      "chipRow": [
+        340,
+        370,
+        420,
+        62
+      ],
+      "rowBlank": [
+        900,
+        372,
+        300,
+        58
+      ],
+      "cells": [
+        [
+          1640,
+          540,
+          120,
+          54
+        ],
+        [
+          1640,
+          626,
+          120,
+          54
+        ]
+      ],
+      "cellBlank": [
+        1000,
+        640,
+        120,
+        54
+      ]
+    },
+    "odometer": {
+      "x": 100,
+      "baseline": 820,
+      "size": 190,
+      "unitSize": 70,
+      "gap": 20
+    },
+    "hero": {
+      "x": 120,
+      "y": 900,
+      "scale": 1.1
+    },
+    "flips": [
+      {
+        "at": 6.0,
+        "to": "b"
+      }
+    ],
+    "lifts": [
+      {
+        "at": 2.0,
+        "until": 5.2
+      }
+    ],
+    "lists": [
+      {
+        "open": 2.8,
+        "close": 4.9,
+        "anchor": [
+          0,
+          70
+        ],
+        "frames": [
+          {
+            "at": 2.8,
+            "media": "capture:list",
+            "crop": [
+              30,
+              40,
+              600,
+              400
+            ]
+          },
+          {
+            "at": 3.8,
+            "media": "capture:list",
+            "crop": [
+              30,
+              290,
+              600,
+              400
+            ]
+          }
+        ]
+      }
+    ]
   },
-  "slug": "demo-kg-odometer"
+  "names": "demo",
+  "demoData": true,
+  "duration": 11,
+  "out": "../out/demos"
 }
