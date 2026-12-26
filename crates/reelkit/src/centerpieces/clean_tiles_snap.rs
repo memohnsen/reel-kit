@@ -18,14 +18,7 @@
 //! arithmetic on the prescription, shown as editorial maths and not as app UI.
 //!
 //! ## How to remix
-//! - `layers`: capture layers, drawn in order. Each has `frames: [{at, media,
-//!   fade?}]`, `keys: [{at, dur, x, y, w, crop}]` (the first key sets every
-//!   field; later keys ease the fields they name; `crop` is the camera in
-//!   capture pixels and the height follows its aspect), `show: [inAt, inFor,
-//!   outAt, outFor]`, `rise` and `pops: [{at, media, rect}]`.
-//! - `pointers`: `[{at, out, from, stops: [{x, y, at, move, click}]}]`: each
-//!   fades in at `at` at `from`, travels to each stop over `move` seconds,
-//!   arriving at `at` (and presses there when `click`), and fades out at `out`.
+//! - `layers`, `pointers`: the capture and the pointer, see `components/scene.rs`.
 //! - `tally`: `{at, bottom, stacks: [{x, label, perRound, total}], grows,
 //!   rounds, tileW, tileH, gap, roundGap, snaps: [{at, from, flight}], after,
 //!   resultAt}`: stack `grows` gains one tile per round, in order, one per
@@ -36,13 +29,14 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::color::Rgb;
+use crate::components::pointer::Pointer;
+use crate::components::scene::{Scene, SceneP};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Anchor, Clip, ImageNode, Node, PathBuilder, RectNode, Role, Stroke, TextStyle, tabular_text, text};
+use crate::display::{Anchor, Node, RectNode, Role, Stroke, TextStyle, tabular_text, text};
 use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, smoothstep, spring_pop};
 use crate::text::FontBook;
 use anyhow::{Result, bail};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 
 pub const INFO: CenterpieceInfo = CenterpieceInfo {
     id: "clean-tiles-snap",
@@ -52,17 +46,6 @@ pub const INFO: CenterpieceInfo = CenterpieceInfo {
     build,
 };
 
-const POP_FOR: f32 = 0.38;
-
-fn d_zero() -> f32 {
-    0.0
-}
-fn d_rise() -> f32 {
-    36.0
-}
-fn d_move() -> f32 {
-    0.5
-}
 fn d_flight() -> f32 {
     0.46
 }
@@ -77,68 +60,6 @@ fn d_gap() -> f32 {
 }
 fn d_round_gap() -> f32 {
     34.0
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct FrameP {
-    at: f32,
-    media: String,
-    #[serde(default = "d_zero")]
-    fade: f32,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Key {
-    at: f32,
-    #[serde(default = "d_zero")]
-    dur: f32,
-    x: Option<f32>,
-    y: Option<f32>,
-    w: Option<f32>,
-    crop: Option<[f32; 4]>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Pop {
-    at: f32,
-    media: String,
-    rect: [f32; 4],
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LayerP {
-    frames: Vec<FrameP>,
-    keys: Vec<Key>,
-    show: [f32; 4],
-    #[serde(default = "d_rise")]
-    rise: f32,
-    #[serde(default)]
-    pops: Vec<Pop>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Stop {
-    x: f32,
-    y: f32,
-    at: f32,
-    #[serde(default = "d_move")]
-    r#move: f32,
-    #[serde(default)]
-    click: bool,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct PointerP {
-    at: f32,
-    out: f32,
-    from: [f32; 2],
-    stops: Vec<Stop>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -183,38 +104,9 @@ struct TallyP {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Params {
-    layers: Vec<LayerP>,
-    #[serde(default)]
-    pointers: Vec<PointerP>,
+    #[serde(flatten)]
+    scene: SceneP,
     tally: TallyP,
-}
-
-#[derive(Clone, Debug)]
-struct Src {
-    name: String,
-    w: f32,
-    h: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Pose {
-    x: f32,
-    y: f32,
-    w: f32,
-    crop: [f32; 4],
-}
-
-impl Pose {
-    fn k(&self) -> f32 {
-        self.w / self.crop[2]
-    }
-    fn h(&self) -> f32 {
-        self.crop[3] * self.k()
-    }
-    fn map(&self, r: [f32; 4]) -> [f32; 4] {
-        let k = self.k();
-        [self.x + (r[0] - self.crop[0]) * k, self.y + (r[1] - self.crop[1]) * k, r[2] * k, r[3] * k]
-    }
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -223,13 +115,12 @@ struct Colors {
     accent: Rgb,
     secondary: Rgb,
     border_strong: Rgb,
-    canvas: Rgb,
 }
 
 #[derive(Debug)]
 pub struct CleanTilesSnap {
     p: Params,
-    media: BTreeMap<String, Src>,
+    scene: Scene,
     c: Colors,
     display_weight: u16,
     label_weight: u16,
@@ -237,24 +128,11 @@ pub struct CleanTilesSnap {
 
 fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     let p: Params = params(v)?;
-    let mut media = BTreeMap::new();
-    for (i, l) in p.layers.iter().enumerate() {
-        if l.frames.is_empty() || l.keys.is_empty() {
-            bail!("layer {i} needs frames and keys");
-        }
-        let k0 = &l.keys[0];
-        if k0.x.is_none() || k0.y.is_none() || k0.w.is_none() || k0.crop.is_none() {
-            bail!("layer {i}: the first key must set x, y, w and crop");
-        }
-        if l.keys.windows(2).any(|w| w[1].at < w[0].at + w[0].dur - 1e-3) || l.frames.windows(2).any(|w| w[1].at < w[0].at) {
-            bail!("layer {i}: keys and frames must be in time order and must not overlap");
-        }
-        for r in l.frames.iter().map(|f| &f.media).chain(l.pops.iter().map(|p| &p.media)) {
-            if !media.contains_key(r) {
-                let e = cx.media(r)?;
-                media.insert(r.clone(), Src { name: e.name.clone(), w: e.w as f32, h: e.h as f32 });
-            }
-        }
+    let mut scene = Scene::build(p.scene.clone(), None, cx)?;
+    scene.pointer = Pointer { size: 1.5, edge: Stroke::solid(cx.tokens.colors.canvas, 2.5), ..scene.pointer };
+    for l in &mut scene.layers {
+        l.radius = 12.0;
+        l.border = None;
     }
     let t = &p.tally;
     if t.grows >= t.stacks.len() || t.snaps.len() != t.rounds {
@@ -270,20 +148,12 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     }
     let c = &cx.tokens.colors;
     let me = CleanTilesSnap {
-        media,
-        c: Colors { ink: c.ink, accent: c.accent, secondary: c.secondary, border_strong: c.border_strong, canvas: c.canvas },
+        scene,
+        c: Colors { ink: c.ink, accent: c.accent, secondary: c.secondary, border_strong: c.border_strong },
         display_weight: cx.fonts.resolve_weight(cx.tokens.font.display_weight),
         label_weight: cx.fonts.resolve_weight(cx.tokens.font.label_weight),
         p,
     };
-    for (i, l) in me.p.layers.iter().enumerate() {
-        for key in &l.keys {
-            let pose = me.pose(l, key.at + key.dur);
-            if pose.y < SAFE_TOP || pose.y + pose.h() > SAFE_BOTTOM || pose.x + pose.w > SAFE_RIGHT + 0.5 {
-                bail!("layer {i} at {:.2}s [{:.0}, {:.0}, {:.0}, {:.0}] leaves the safe area", key.at + key.dur, pose.x, pose.y, pose.x + pose.w, pose.y + pose.h());
-            }
-        }
-    }
     let tp = &me.p.tally;
     let late = tp.result_at + 5.0;
     for (s, st) in tp.stacks.iter().enumerate() {
@@ -296,123 +166,6 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
 }
 
 impl CleanTilesSnap {
-    fn pose(&self, l: &LayerP, t: f32) -> Pose {
-        let k0 = &l.keys[0];
-        let mut cur = Pose { x: k0.x.unwrap_or(0.0), y: k0.y.unwrap_or(0.0), w: k0.w.unwrap_or(1.0), crop: k0.crop.unwrap_or([0.0, 0.0, 1.0, 1.0]) };
-        for k in &l.keys[1..] {
-            let e = ease_in_out_cubic(progress(t, k.at, k.dur));
-            if e <= 0.0 {
-                break;
-            }
-            let crop = k.crop.unwrap_or(cur.crop);
-            cur = Pose {
-                x: lerp(cur.x, k.x.unwrap_or(cur.x), e),
-                y: lerp(cur.y, k.y.unwrap_or(cur.y), e),
-                w: lerp(cur.w, k.w.unwrap_or(cur.w), e),
-                crop: [lerp(cur.crop[0], crop[0], e), lerp(cur.crop[1], crop[1], e), lerp(cur.crop[2], crop[2], e), lerp(cur.crop[3], crop[3], e)],
-            };
-        }
-        cur
-    }
-
-    fn image(&self, id: &str, media: &str, x: f32, y: f32, k: f32, opacity: f32) -> Node {
-        let s = &self.media[media];
-        ImageNode { id: id.to_string(), role: Role::Capture, media: s.name.clone(), x, y, w: s.w * k, h: s.h * k, opacity, mips: false, video_start: None }.into()
-    }
-
-    fn layer(&self, i: usize, l: &LayerP, t: f32) -> Option<Node> {
-        let [in_at, in_for, out_at, out_for] = l.show;
-        let a_in = ease_out_cubic(progress(t, in_at, in_for));
-        let a_out = ease_in_out_cubic(progress(t, out_at, out_for));
-        let a = a_in * (1.0 - a_out);
-        if a <= 0.002 {
-            return None;
-        }
-        let id = format!("layer{i}");
-        let mut pose = self.pose(l, t);
-        pose.y += l.rise * (1.0 - a_in) - l.rise * a_out;
-        let idx = l.frames.iter().rposition(|f| f.at <= t).unwrap_or(0);
-        let k = pose.k();
-        let ox = pose.x - pose.crop[0] * k;
-        let oy = pose.y - pose.crop[1] * k;
-        let f = &l.frames[idx];
-        let fade = if idx > 0 && f.fade > 0.0 { ease_out_cubic(progress(t, f.at, f.fade)) } else { 1.0 };
-        let mut kids = Vec::new();
-        if fade < 1.0 {
-            kids.push(self.image(&format!("{id}.prev"), &l.frames[idx - 1].media, ox, oy, k, 1.0));
-        }
-        kids.push(self.image(&format!("{id}.frame"), &f.media, ox, oy, k, fade));
-        for (j, pop) in l.pops.iter().enumerate() {
-            let q = t - pop.at;
-            if !(0.0..POP_FOR).contains(&q) {
-                continue;
-            }
-            let r = pose.map(pop.rect);
-            let e = ease_out_cubic(q / POP_FOR);
-            let s = 1.0 + 0.07 * (1.0 - e);
-            let pa = smoothstep(q / 0.07);
-            let (cxr, cyr) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
-            let img = self.image(&format!("{id}.pop{j}"), &pop.media, ox, oy, k, 1.0);
-            let clipped = Node::group(vec![img]).clip(Clip { x: r[0], y: r[1], w: r[2], h: r[3], rx: 4.0 });
-            kids.push(clipped.transform(Affine::scale_about(s, s, cxr, cyr)).opacity(pa).node());
-        }
-        Some(Node::group(kids).clip(Clip { x: pose.x, y: pose.y, w: pose.w, h: pose.h(), rx: 12.0 }).opacity(a).node())
-    }
-
-    // ---- pointer --------------------------------------------------------------
-
-    fn pointer_nodes(&self, t: f32) -> Vec<Node> {
-        self.p.pointers.iter().enumerate().flat_map(|(i, pp)| self.pointer_at(i, pp, t)).collect()
-    }
-
-    fn pointer_at(&self, idx: usize, pp: &PointerP, t: f32) -> Vec<Node> {
-        let a = smoothstep(progress(t, pp.at, 0.2)) * (1.0 - smoothstep(progress(t, pp.out, 0.25)));
-        if a <= 0.002 {
-            return vec![];
-        }
-        let mut pos = (pp.from[0], pp.from[1]);
-        let mut last_press = f32::NEG_INFINITY;
-        for s in &pp.stops {
-            let m = ease_in_out_cubic(progress(t, s.at - s.r#move, s.r#move));
-            if m <= 0.0 {
-                break;
-            }
-            let arc = (m * std::f32::consts::PI).sin() * 0.12 * ((s.x - pos.0).abs() + (s.y - pos.1).abs()).min(400.0);
-            pos = (lerp(pos.0, s.x, m), lerp(pos.1, s.y, m) - arc);
-            if s.click && t >= s.at {
-                last_press = s.at;
-            }
-        }
-        self.pointer(&format!("pointer{idx}"), pos.0, pos.1, t - last_press, a)
-    }
-
-    /// The pointer at (x, y) (its tip), `q` seconds after its last press: it
-    /// dips, and a thin ring opens from the tip and fades (the click pulse).
-    fn pointer(&self, id: &str, x: f32, y: f32, q: f32, a: f32) -> Vec<Node> {
-        let press = if (0.0..0.24).contains(&q) { (q / 0.24 * std::f32::consts::PI).sin() } else { 0.0 };
-        let s = 1.0 - 0.16 * press;
-        let mut v = Vec::new();
-        if (0.0..0.45).contains(&q) {
-            let r = 14.0 + 46.0 * ease_out_cubic(q / 0.45);
-            let ra = 0.6 * (1.0 - q / 0.45);
-            v.push(RectNode::new(format!("{id}.ring"), Role::Centerpiece, x - r, y - r, 2.0 * r, 2.0 * r).stroke(Stroke::solid(self.c.ink, 3.0)).rx(r).opacity(ra).into());
-        }
-        let mut pb = PathBuilder::new();
-        let k = 1.5;
-        let pts = [(0.0, 0.0), (0.0, 25.0), (6.0, 19.5), (10.0, 28.5), (14.0, 26.8), (10.2, 18.0), (18.0, 18.0)];
-        pb.move_to(pts[0].0 * k, pts[0].1 * k);
-        for (px, py) in &pts[1..] {
-            pb.line_to(px * k, py * k);
-        }
-        pb.close();
-        let mut path = pb.build(format!("{id}.arrow"), Role::Centerpiece);
-        path.fill = Some(self.c.ink);
-        path.stroke = Some(Stroke::solid(self.c.canvas, 2.5));
-        path.opacity = 1.0;
-        v.push(Node::group(vec![path.into()]).transform(Affine::translate(x, y).then(Affine::scale(s, s))).node());
-        vec![Node::group(v).opacity(a).node()]
-    }
-
     // ---- tally ----------------------------------------------------------------
 
     /// How far the inserted tile of round `r` has opened its gap (0..1, springy).
@@ -551,19 +304,14 @@ impl CleanTilesSnap {
 
 impl Centerpiece for CleanTilesSnap {
     fn clicks(&self) -> Vec<f32> {
-        self.p.pointers.iter().flat_map(|p| &p.stops).filter(|s| s.click).map(|s| s.at).collect()
+        self.scene.clicks()
     }
 
     fn nodes(&self, cx: &FrameCx) -> Vec<Node> {
         let t = cx.t;
-        let mut v = Vec::new();
-        for (i, l) in self.p.layers.iter().enumerate() {
-            if let Some(n) = self.layer(i, l, t) {
-                v.push(n);
-            }
-        }
+        let mut v = self.scene.layer_nodes(t);
         v.extend(self.tally_nodes(cx.fonts, t));
-        v.extend(self.pointer_nodes(t));
+        v.extend(self.scene.pointer_nodes(t));
         v
     }
 }

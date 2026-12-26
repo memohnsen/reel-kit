@@ -2,11 +2,45 @@
 //! Crop, scale, rounded corners and an eased camera push/pan inside the frame.
 //! MeetCal: full content width, no bezel, no status bar (crop it). Atlas: a UI
 //! tile with the card border. The kit never draws app screens itself.
+//! `Shot` is the bare picture, for parts and centerpieces that do their own placing.
 
+use crate::centerpieces::BuildCx;
 use crate::display::{Clip, ImageNode, Node, RectNode, Role, Stroke};
 use crate::ease::{ease_in_out_cubic, lerp, progress};
 use crate::media::MediaEntry;
+use anyhow::Result;
 use serde::Deserialize;
+
+/// A still capture and its size in pixels.
+#[derive(Clone, Debug)]
+pub struct Shot {
+    pub name: String,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Shot {
+    pub fn load(cx: &BuildCx, reference: &str) -> Result<Shot> {
+        let e = cx.media(reference)?;
+        Ok(Shot { name: e.name.clone(), w: e.w as f32, h: e.h as f32 })
+    }
+
+    fn image(&self, id: &str, x: f32, y: f32, kx: f32, ky: f32, opacity: f32) -> Node {
+        ImageNode { id: id.to_string(), role: Role::Capture, media: self.name.clone(), x, y, w: self.w * kx, h: self.h * ky, opacity, mips: false, video_start: None }.into()
+    }
+
+    /// The whole capture with its top-left corner at (x, y), scaled by `k`.
+    pub fn at(&self, id: &str, x: f32, y: f32, k: f32, opacity: f32) -> Node {
+        self.image(id, x, y, k, k, opacity)
+    }
+
+    /// `src` (capture pixels) drawn into `dest` and clipped to it, stretched if their shapes differ.
+    pub fn crop(&self, id: &str, src: [f32; 4], dest: [f32; 4], opacity: f32) -> Node {
+        let (kx, ky) = (dest[2] / src[2], dest[3] / src[3]);
+        let image = self.image(id, dest[0] - src[0] * kx, dest[1] - src[1] * ky, kx, ky, 1.0);
+        Node::group(vec![image]).clip(Clip { x: dest[0], y: dest[1], w: dest[2], h: dest[3], rx: 0.0 }).opacity(opacity).node()
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]

@@ -21,12 +21,8 @@
 //!   of tabs on baseline `y`; the pointer starts at `cursorFrom` and clicks
 //!   each tab in turn, which opens it; all gone by `until`. `gridTop` is the
 //!   sheet's top edge.
-//! - `editor`: a capture layer. `frames: [{at, media, fade?}]` (which real frame
-//!   shows from when, optional crossfade), `keys: [{at, dur, x, y, w, crop,
-//!   opacity}]` (the first key sets every field; later keys ease the fields they
-//!   name over `dur`; `crop` is the camera in capture pixels, the height follows
-//!   the crop's aspect), `pops: [{at, media, rect}]` (a region of a real frame
-//!   settles in with a small scale pop).
+//! - `editor`: a capture layer, with the params of any scene layer (see
+//!   `components/scene.rs`).
 //! - `cursor`: `{from, to, at, arrive, press, out}` in canvas pixels and seconds.
 //! - `panel`: a capture layer like `editor` that is clipped at x=960 (so it can
 //!   slide in from the right edge), plus `entryOrigin` (where the first entry's
@@ -42,13 +38,15 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::color::Rgb;
+use crate::components::capture::Shot;
+use crate::components::pointer::{Pointer, glide};
+use crate::components::scene::{Layer, LayerP};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Anchor, Clip, GroupNode, ImageNode, Node, PathBuilder, RectNode, Role, Stroke, TextNode, TextStyle, text};
-use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, smoothstep};
+use crate::display::{Anchor, Clip, Node, RectNode, Role, Stroke, TextStyle, text};
+use crate::ease::{ease_in_out_cubic, lerp, progress, smoothstep};
 use crate::text::FontBook;
 use anyhow::{Result, bail};
 use serde::Deserialize;
-use std::collections::BTreeMap;
 
 pub const INFO: CenterpieceInfo = CenterpieceInfo {
     id: "filmstrip-rewind",
@@ -63,13 +61,9 @@ const TAB_H: f32 = 70.0;
 const TAB_PAD: f32 = 30.0;
 const TAB_GAP: f32 = 8.0;
 const TAB_SIZE: f32 = 30.0;
-const POP_FOR: f32 = 0.38;
 /// Inner padding of a film frame, as a share of its width.
 const PAD: f32 = 0.028;
 
-fn d_zero() -> f32 {
-    0.0
-}
 fn d_form() -> f32 {
     0.6
 }
@@ -120,43 +114,11 @@ struct Click {
 
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct FrameP {
-    at: f32,
-    media: String,
-    #[serde(default = "d_zero")]
-    fade: f32,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Key {
-    at: f32,
-    #[serde(default = "d_zero")]
-    dur: f32,
-    x: Option<f32>,
-    y: Option<f32>,
-    w: Option<f32>,
-    crop: Option<[f32; 4]>,
-    opacity: Option<f32>,
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Pop {
-    at: f32,
-    media: String,
-    rect: [f32; 4],
-}
-
-#[derive(Clone, Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct LayerP {
-    frames: Vec<FrameP>,
-    keys: Vec<Key>,
-    #[serde(default)]
-    pops: Vec<Pop>,
-    entry_origin: Option<[f32; 2]>,
-    list_top: Option<f32>,
+struct PanelP {
+    #[serde(flatten)]
+    layer: LayerP,
+    entry_origin: [f32; 2],
+    list_top: f32,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -210,38 +172,8 @@ struct Params {
     tabs: Option<TabsP>,
     editor: LayerP,
     cursor: Option<CursorP>,
-    panel: LayerP,
+    panel: PanelP,
     strip: StripP,
-}
-
-#[derive(Clone, Debug)]
-struct Src {
-    name: String,
-    w: f32,
-    h: f32,
-}
-
-#[derive(Clone, Copy, Debug)]
-struct Pose {
-    x: f32,
-    y: f32,
-    w: f32,
-    crop: [f32; 4],
-    opacity: f32,
-}
-
-impl Pose {
-    fn k(&self) -> f32 {
-        self.w / self.crop[2]
-    }
-    fn h(&self) -> f32 {
-        self.crop[3] * self.k()
-    }
-    /// Capture pixels to canvas.
-    fn map(&self, r: [f32; 4]) -> [f32; 4] {
-        let k = self.k();
-        [self.x + (r[0] - self.crop[0]) * k, self.y + (r[1] - self.crop[1]) * k, r[2] * k, r[3] * k]
-    }
 }
 
 /// Where the film frames sit: left edge, width, gap, the top of frame `s` and the clip.
@@ -259,7 +191,10 @@ struct StripPose {
 #[derive(Debug)]
 pub struct FilmstripRewind {
     p: Params,
-    media: BTreeMap<String, Src>,
+    editor: Layer,
+    panel: Layer,
+    strip: Vec<Shot>,
+    pointer: Pointer,
     tab_widths: Vec<f32>,
     label_weight: u16,
     c: Colors,
@@ -276,35 +211,15 @@ struct Colors {
 
 fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     let p: Params = params(v)?;
-    let mut media = BTreeMap::new();
-    let mut need = |r: &str| -> Result<()> {
-        if !media.contains_key(r) {
-            let e = cx.media(r)?;
-            media.insert(r.to_string(), Src { name: e.name.clone(), w: e.w as f32, h: e.h as f32 });
-        }
-        Ok(())
+    let screen = |name: &str, p: &LayerP| -> Result<Layer> {
+        let mut l = Layer::build(name, p.clone(), cx)?;
+        l.radius = 10.0;
+        l.border = None;
+        Ok(l)
     };
-    for (name, l) in [("editor", &p.editor), ("panel", &p.panel)] {
-        if l.frames.is_empty() || l.keys.is_empty() {
-            bail!("{name} needs frames and keys");
-        }
-        let k0 = &l.keys[0];
-        if k0.x.is_none() || k0.y.is_none() || k0.w.is_none() || k0.crop.is_none() {
-            bail!("{name}: the first key must set x, y, w and crop");
-        }
-        if l.keys.windows(2).any(|w| w[1].at < w[0].at + w[0].dur - 1e-3) || l.frames.windows(2).any(|w| w[1].at < w[0].at) {
-            bail!("{name}: keys and frames must be in time order and must not overlap");
-        }
-        for f in &l.frames {
-            need(&f.media)?;
-        }
-        for pop in &l.pops {
-            need(&pop.media)?;
-        }
-    }
-    if p.panel.entry_origin.is_none() || p.panel.list_top.is_none() {
-        bail!("panel needs entryOrigin and listTop");
-    }
+    let editor = screen("editor", &p.editor)?;
+    editor.check_safe()?;
+    let panel = screen("panel", &p.panel.layer)?;
     if let Some(tb) = &p.tabs {
         if tb.clicks.iter().any(|c| c.tab >= tb.labels.len()) || tb.open >= tb.labels.len().max(1) {
             bail!("tabs: a click names a tab that is not in labels");
@@ -313,9 +228,7 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     if p.strip.frames.is_empty() {
         bail!("strip needs frames");
     }
-    for f in &p.strip.frames {
-        need(f)?;
-    }
+    let strip = p.strip.frames.iter().map(|f| Shot::load(cx, f)).collect::<Result<Vec<_>>>()?;
     for m in &p.strip.moves {
         if m.to < 0.0 || m.to > (p.strip.frames.len() - 1) as f32 {
             bail!("strip move to {} is outside 0..{}", m.to, p.strip.frames.len() - 1);
@@ -336,43 +249,20 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
         bail!("tabs: the labels need {tabs_w:.0} px; at most {:.0} fit", SAFE_RIGHT - 120.0);
     }
     let c = &cx.tokens.colors;
-    let me = FilmstripRewind {
-        media,
+    Ok(Box::new(FilmstripRewind {
+        editor,
+        panel,
+        strip,
+        pointer: Pointer { size: 1.5, edge: Stroke::solid(c.canvas, 2.5), ..Pointer::new(cx.tokens) },
         tab_widths,
         label_weight,
         c: Colors { ink: c.ink, secondary: c.secondary, card: c.card, border_strong: c.border_strong, canvas: c.canvas },
         p,
-    };
-    // Every resting pose of the editor must stay inside the safe area.
-    for key in &me.p.editor.keys {
-        let pose = me.pose(&me.p.editor, key.at + key.dur);
-        if pose.opacity > 0.01 && (pose.y < SAFE_TOP || pose.y + pose.h() > SAFE_BOTTOM || pose.x + pose.w > SAFE_RIGHT + 0.5) {
-            bail!("editor at {:.2}s [{:.0}, {:.0}, {:.0}, {:.0}] leaves the safe area", key.at + key.dur, pose.x, pose.y, pose.x + pose.w, pose.y + pose.h());
-        }
-    }
-    Ok(Box::new(me))
+    }))
 }
 
 fn ease_key(t: f32, at: f32, dur: f32) -> f32 {
     ease_in_out_cubic(progress(t, at, dur))
-}
-
-fn image(id: &str, s: &Src, x: f32, y: f32, k: f32, opacity: f32) -> Node {
-    ImageNode { id: id.to_string(), role: Role::Capture, media: s.name.clone(), x, y, w: s.w * k, h: s.h * k, opacity, mips: false, video_start: None }.into()
-}
-
-fn suffixed(node: Node, suffix: &str) -> Node {
-    match node {
-        Node::Rect(r) => Node::Rect(RectNode { id: format!("{}{suffix}", r.id), ..r }),
-        Node::Image(i) => Node::Image(ImageNode { id: format!("{}{suffix}", i.id), ..i }),
-        Node::Text(t) => Node::Text(TextNode { id: format!("{}{suffix}", t.id), ..t }),
-        Node::Path(mut p) => {
-            p.id = format!("{}{suffix}", p.id);
-            Node::Path(p)
-        }
-        Node::Group(g) => Node::Group(GroupNode { children: g.children.into_iter().map(|c| suffixed(c, suffix)).collect(), ..g }),
-        other => other,
-    }
 }
 
 /// Draw `samples` (oldest first) so they average: sample i at opacity 1/(i+1).
@@ -384,74 +274,11 @@ fn averaged(samples: Vec<Vec<Node>>) -> Vec<Node> {
     samples
         .into_iter()
         .enumerate()
-        .map(|(i, kids)| suffixed(Node::group(kids).opacity(1.0 / (i as f32 + 1.0)).node(), &format!("~{i}")))
+        .map(|(i, kids)| Node::group(kids).opacity(1.0 / (i as f32 + 1.0)).node().with_suffix(&format!("~{i}")))
         .collect()
 }
 
 impl FilmstripRewind {
-    fn src(&self, r: &str) -> &Src {
-        &self.media[r]
-    }
-
-    fn pose(&self, l: &LayerP, t: f32) -> Pose {
-        let k0 = &l.keys[0];
-        let mut cur = Pose { x: k0.x.unwrap_or(0.0), y: k0.y.unwrap_or(0.0), w: k0.w.unwrap_or(1.0), crop: k0.crop.unwrap_or([0.0, 0.0, 1.0, 1.0]), opacity: k0.opacity.unwrap_or(1.0) };
-        for k in &l.keys[1..] {
-            let e = ease_key(t, k.at, k.dur);
-            if e <= 0.0 {
-                break;
-            }
-            let crop = k.crop.unwrap_or(cur.crop);
-            cur = Pose {
-                x: lerp(cur.x, k.x.unwrap_or(cur.x), e),
-                y: lerp(cur.y, k.y.unwrap_or(cur.y), e),
-                w: lerp(cur.w, k.w.unwrap_or(cur.w), e),
-                crop: [lerp(cur.crop[0], crop[0], e), lerp(cur.crop[1], crop[1], e), lerp(cur.crop[2], crop[2], e), lerp(cur.crop[3], crop[3], e)],
-                opacity: lerp(cur.opacity, k.opacity.unwrap_or(cur.opacity), e),
-            };
-        }
-        cur
-    }
-
-    /// A capture layer at time t: the current real frame (crossfading from the
-    /// previous one if asked), any pops, clipped to its pose.
-    fn layer(&self, id: &str, l: &LayerP, t: f32, clip_right: bool) -> Option<Node> {
-        let pose = self.pose(l, t);
-        if pose.opacity <= 0.002 {
-            return None;
-        }
-        let idx = l.frames.iter().rposition(|f| f.at <= t).unwrap_or(0);
-        let k = pose.k();
-        let ox = pose.x - pose.crop[0] * k;
-        let oy = pose.y - pose.crop[1] * k;
-        let mut kids = Vec::new();
-        let f = &l.frames[idx];
-        let fade = if idx > 0 && f.fade > 0.0 { ease_out_cubic(progress(t, f.at, f.fade)) } else { 1.0 };
-        if fade < 1.0 {
-            kids.push(image(&format!("{id}.prev"), self.src(&l.frames[idx - 1].media), ox, oy, k, 1.0));
-        }
-        kids.push(image(&format!("{id}.frame"), self.src(&f.media), ox, oy, k, fade));
-        for (i, pop) in l.pops.iter().enumerate() {
-            let q = t - pop.at;
-            if !(0.0..POP_FOR).contains(&q) {
-                continue;
-            }
-            let r = pose.map(pop.rect);
-            let e = ease_out_cubic(q / POP_FOR);
-            let s = 1.0 + 0.07 * (1.0 - e);
-            let a = smoothstep(q / 0.07);
-            let (cxr, cyr) = (r[0] + r[2] / 2.0, r[1] + r[3] / 2.0);
-            let img = image(&format!("{id}.pop{i}"), self.src(&pop.media), ox, oy, k, 1.0);
-            let clipped = Node::group(vec![img]).clip(Clip { x: r[0], y: r[1], w: r[2], h: r[3], rx: 4.0 });
-            kids.push(clipped.transform(Affine::scale_about(s, s, cxr, cyr)).opacity(a).node());
-        }
-        let mut g = Node::group(kids).clip(Clip { x: pose.x, y: pose.y, w: pose.w, h: pose.h(), rx: 10.0 }).opacity(pose.opacity).node();
-        if clip_right {
-            g = Node::group(vec![g]).clip(Clip { x: 0.0, y: SAFE_TOP, w: SAFE_RIGHT, h: SAFE_BOTTOM - SAFE_TOP, rx: 0.0 }).node();
-        }
-        Some(g)
-    }
-
     // ---- tabs ---------------------------------------------------------------
 
     /// Left edge and width of every tab, laid out from x=100.
@@ -546,7 +373,7 @@ impl FilmstripRewind {
                 let lead = (c.at - prev_at).min(0.5) * 0.75;
                 let m = ease_in_out_cubic(progress(t, c.at - lead, lead - 0.04));
                 if t < c.at {
-                    pos = (lerp(prev.0, to.0, m), lerp(prev.1, to.1, m) - (m * std::f32::consts::PI).sin() * 24.0);
+                    pos = glide(prev, to, m, 24.0);
                     break;
                 }
                 pos = to;
@@ -554,52 +381,19 @@ impl FilmstripRewind {
                 prev_at = c.at;
             }
             let ca = smoothstep(progress(t, 0.1, 0.2));
-            let press = pressed.map(|c| t - c.at).unwrap_or(-1.0);
-            kids.extend(self.pointer("tabs.cursor", pos.0, pos.1, press, ca));
+            let presses: Vec<f32> = tabs.clicks.iter().map(|c| c.at).collect();
+            kids.extend(self.pointer.node("tabs.cursor", pos, t, &presses, &[], ca));
         }
         Some(Node::group(kids).opacity(a).node())
     }
 
     // ---- cursor -------------------------------------------------------------
 
-    /// The pointer at (x, y) (its tip), `q` seconds after its last press.
-    fn pointer(&self, id: &str, x: f32, y: f32, q: f32, a: f32) -> Vec<Node> {
-        if a <= 0.002 {
-            return vec![];
-        }
-        let press = if (0.0..0.24).contains(&q) { (q / 0.24 * std::f32::consts::PI).sin() } else { 0.0 };
-        let s = 1.0 - 0.16 * press;
-        let mut v = Vec::new();
-        if (0.0..0.45).contains(&q) {
-            let r = 14.0 + 46.0 * ease_out_cubic(q / 0.45);
-            let ra = 0.6 * (1.0 - q / 0.45);
-            v.push(RectNode::new(format!("{id}.ring"), Role::Centerpiece, x - r, y - r, 2.0 * r, 2.0 * r).stroke(Stroke::solid(self.c.ink, 3.0)).rx(r).opacity(ra).into());
-        }
-        let mut pb = PathBuilder::new();
-        let k = 1.5;
-        let pts = [(0.0, 0.0), (0.0, 25.0), (6.0, 19.5), (10.0, 28.5), (14.0, 26.8), (10.2, 18.0), (18.0, 18.0)];
-        pb.move_to(pts[0].0 * k, pts[0].1 * k);
-        for (px, py) in &pts[1..] {
-            pb.line_to(px * k, py * k);
-        }
-        pb.close();
-        let mut path = pb.build(format!("{id}.arrow"), Role::Centerpiece);
-        path.fill = Some(self.c.ink);
-        path.stroke = Some(Stroke::solid(self.c.canvas, 2.5));
-        path.opacity = 1.0;
-        v.push(Node::group(vec![path.into()]).transform(Affine::translate(x, y).then(Affine::scale(s, s))).node());
-        vec![Node::group(v).opacity(a).node()]
-    }
-
-    fn cursor_nodes(&self, t: f32) -> Vec<Node> {
-        let Some(c) = &self.p.cursor else { return vec![] };
+    fn cursor_node(&self, t: f32) -> Option<Node> {
+        let c = self.p.cursor.as_ref()?;
         let a = smoothstep(progress(t, c.at, 0.2)) * (1.0 - smoothstep(progress(t, c.out, 0.25)));
         let m = ease_in_out_cubic(progress(t, c.at, c.arrive - c.at));
-        // a gentle arc on the way in
-        let arc = (m * std::f32::consts::PI).sin() * 60.0;
-        let x = lerp(c.from[0], c.to[0], m);
-        let y = lerp(c.from[1], c.to[1], m) - arc;
-        self.pointer("cursor", x, y, t - c.press, a)
+        self.pointer.node("cursor", glide(c.from.into(), c.to.into(), m, 60.0), t, &[c.press], &[], a)
     }
 
     // ---- strip --------------------------------------------------------------
@@ -617,7 +411,7 @@ impl FilmstripRewind {
     }
 
     fn frame_h(&self, i: usize, fw: f32, pad: f32) -> f32 {
-        let s = self.src(&self.p.strip.frames[i]);
+        let s = &self.strip[i];
         s.h * (fw - 2.0 * pad) / s.w + 2.0 * pad
     }
 
@@ -634,11 +428,11 @@ impl FilmstripRewind {
 
     fn strip_pose(&self, t: f32, s: f32) -> StripPose {
         let sp = &self.p.strip;
-        let panel = self.pose(&self.p.panel, t.min(sp.at + sp.form_for));
-        let origin = self.p.panel.entry_origin.unwrap_or([0.0, 0.0]);
-        let first = self.src(&sp.frames[0]);
+        let panel = self.panel.pose(t.min(sp.at + sp.form_for));
+        let origin = self.p.panel.entry_origin;
+        let first = &self.strip[0];
         let pk = panel.k();
-        let list_top = panel.y + (self.p.panel.list_top.unwrap_or(0.0) - panel.crop[1]) * pk;
+        let list_top = panel.y + (self.p.panel.list_top - panel.crop[1]) * pk;
         let from = StripPose {
             fx: panel.x + (origin[0] - panel.crop[0]) * pk,
             fw: first.w * pk,
@@ -693,13 +487,12 @@ impl FilmstripRewind {
         }
         let top_s = pose.anchor - self.cum(s, pose.fw, pose.gap, pose.pad);
         let mut y = top_s;
-        for (i, m) in sp.frames.iter().enumerate() {
+        for (i, src) in self.strip.iter().enumerate() {
             let h = self.frame_h(i, pose.fw, pose.pad);
             if y > cy0 + ch {
                 break;
             }
             if y + h >= cy0 && Some(i) != skip {
-                let src = self.src(m);
                 let k = (pose.fw - 2.0 * pose.pad) / src.w;
                 let center = y + h / 2.0;
                 let d = ((center - sp.focus_y).abs() / (h + pose.gap)).min(1.5);
@@ -708,7 +501,7 @@ impl FilmstripRewind {
                     if pose.film > 0.0 {
                         v.push(RectNode::new(format!("film.bg{i}"), Role::Centerpiece, pose.fx, y, pose.fw, h).fill(self.c.canvas).opacity(a).into());
                     }
-                    v.push(image(&format!("film.f{i}"), src, pose.fx + pose.pad, y + pose.pad, k, a));
+                    v.push(src.at(&format!("film.f{i}"), pose.fx + pose.pad, y + pose.pad, k, a));
                     if pose.film > 0.0 {
                         v.push(RectNode::new(format!("film.edge{i}"), Role::Centerpiece, pose.fx, y, pose.fw, h).stroke(Stroke::solid(self.c.border_strong, 2.0)).opacity(pose.film * a).into());
                     }
@@ -749,7 +542,7 @@ impl FilmstripRewind {
         if let (Some(d), true) = (&sp.dock, dock_e > 0.0) {
             // the focused frame leaves the film and docks
             let pose = self.strip_pose(d.at, s);
-            let src = self.src(&sp.frames[focus]);
+            let src = &self.strip[focus];
             let h0 = self.frame_h(focus, pose.fw, pose.pad);
             let from = [pose.fx, sp.focus_y - h0 / 2.0, pose.fw];
             let x = lerp(from[0], d.x, dock_e);
@@ -762,7 +555,7 @@ impl FilmstripRewind {
             let sc = 1.0 + 0.04 * lift;
             let g = Node::group(vec![
                 RectNode::new("film.dock.bg", Role::Centerpiece, x, y, w, h).fill(self.c.canvas).rx(8.0).into(),
-                image("film.dock", src, x + pad, y + pad, k, 1.0),
+                src.at("film.dock", x + pad, y + pad, k, 1.0),
                 RectNode::new("film.dock.edge", Role::Centerpiece, x, y, w, h).stroke(Stroke::solid(self.c.border_strong, 2.0)).rx(8.0).into(),
             ])
             .clip(Clip { x: x - 2.0, y: y - 2.0, w: w + 4.0, h: h + 4.0, rx: 8.0 })
@@ -787,16 +580,16 @@ impl Centerpiece for FilmstripRewind {
         // the panel sits under the editor until the editor steps aside, then over it
         let sp = &self.p.strip;
         let panel_a = 1.0 - smoothstep(progress(t, sp.at + 0.08, 0.22));
-        if let Some(e) = self.layer("editor", &self.p.editor, t, false) {
-            v.push(e);
-        }
+        v.extend(self.editor.node(t));
         if panel_a > 0.002 {
-            if let Some(p) = self.layer("panel", &self.p.panel, t, true) {
-                v.push(Node::group(vec![p]).opacity(panel_a).node());
+            if let Some(p) = self.panel.node(t) {
+                // it slides in from the right edge of the safe area
+                let clip = Clip { x: 0.0, y: SAFE_TOP, w: SAFE_RIGHT, h: SAFE_BOTTOM - SAFE_TOP, rx: 0.0 };
+                v.push(Node::group(vec![p]).clip(clip).opacity(panel_a).node());
             }
         }
         v.extend(self.strip_nodes(t));
-        v.extend(self.cursor_nodes(t));
+        v.extend(self.cursor_node(t));
         v
     }
 }

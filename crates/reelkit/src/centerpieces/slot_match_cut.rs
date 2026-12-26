@@ -34,8 +34,9 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::components::capture::CaptureFrame;
+use crate::components::pointer::{Pointer, Ring, glide};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Node, PathBuilder, RectNode, Role, Stroke};
+use crate::display::{Node, RectNode, Role, Stroke};
 use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, smoothstep, spring_critical};
 use anyhow::{Result, bail};
 use serde::Deserialize;
@@ -118,8 +119,7 @@ pub struct SlotMatchCut {
     card_rect: [f32; 4],
     slot_rect: [f32; 4],
     stage_out: f32,
-    ink: crate::color::Rgb,
-    canvas: crate::color::Rgb,
+    pointer: Pointer,
     accent: crate::color::Rgb,
 }
 
@@ -180,8 +180,12 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
         card_rect,
         slot_rect,
         stage_out: cx.stage_out_at,
-        ink: c.ink,
-        canvas: c.canvas,
+        pointer: Pointer {
+            size: 1.7,
+            edge: Stroke::solid(c.canvas, 2.5),
+            ring: Ring { stroke: Stroke::solid(c.accent, 4.0), radius: [14.0, 64.0], dur: 0.5, opacity: 0.8 },
+            ..Pointer::new(cx.tokens)
+        },
         accent: c.accent,
         p,
     }))
@@ -195,35 +199,6 @@ impl SlotMatchCut {
             .rx(self.p.radius * 0.8 + pad)
             .opacity(a)
             .into()
-    }
-
-    /// The pointer with its tip at (x, y), `q` seconds after the press.
-    fn pointer(&self, x: f32, y: f32, q: f32, a: f32) -> Vec<Node> {
-        if a <= 0.002 {
-            return vec![];
-        }
-        let press = if (0.0..0.24).contains(&q) { (q / 0.24 * std::f32::consts::PI).sin() } else { 0.0 };
-        let s = 1.0 - 0.16 * press;
-        let mut v = Vec::new();
-        if (0.0..0.5).contains(&q) {
-            let r = 14.0 + 50.0 * ease_out_cubic(q / 0.5);
-            let ra = 0.8 * (1.0 - q / 0.5);
-            v.push(RectNode::new("match.cursor.pulse", Role::Centerpiece, x - r, y - r, 2.0 * r, 2.0 * r).stroke(Stroke::solid(self.accent, 4.0)).rx(r).opacity(ra).into());
-        }
-        let mut pb = PathBuilder::new();
-        let k = 1.7;
-        let pts = [(0.0, 0.0), (0.0, 25.0), (6.0, 19.5), (10.0, 28.5), (14.0, 26.8), (10.2, 18.0), (18.0, 18.0)];
-        pb.move_to(pts[0].0 * k, pts[0].1 * k);
-        for (px, py) in &pts[1..] {
-            pb.line_to(px * k, py * k);
-        }
-        pb.close();
-        let mut path = pb.build("match.cursor.arrow", Role::Centerpiece);
-        path.fill = Some(self.ink);
-        path.stroke = Some(Stroke::solid(self.canvas, 2.5));
-        path.opacity = 1.0;
-        v.push(Node::group(vec![path.into()]).transform(Affine::translate(x, y).then(Affine::scale(s, s))).node());
-        vec![Node::group(v).opacity(a).node()]
     }
 }
 
@@ -313,8 +288,7 @@ impl Centerpiece for SlotMatchCut {
         let c = &p.cursor;
         let ca = smoothstep(progress(t, c.at, 0.2)) * (1.0 - smoothstep(progress(t, c.out, 0.25)));
         let m = ease_in_out_cubic(progress(t, c.at, c.arrive - c.at));
-        let arc = (m * std::f32::consts::PI).sin() * 50.0;
-        v.extend(self.pointer(lerp(c.from[0], c.to[0], m), lerp(c.from[1], c.to[1], m) - arc, t - c.press, ca));
+        v.extend(self.pointer.node("match.cursor", glide(c.from.into(), c.to.into(), m, 50.0), t, &[c.press], &[], ca));
         v
     }
 }
