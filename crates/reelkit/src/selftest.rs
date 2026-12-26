@@ -114,6 +114,8 @@ pub fn spec_cases(kit: &Path) -> Result<Vec<Outcome>> {
         ("slogan line", "copy-slogan", set(atlas.clone(), &["hook", "1", "text"], json!("Try it free today")), vec![], vec![]),
         ("the word official", "copy-official", set(atlas.clone(), &["hook", "0", "text"], json!("Official weekly reps")), vec![], vec![]),
         ("MeetCal says lifters", "copy-lifters", set(meetcal.clone(), &["hook", "0", "text"], json!("Lifters in numbers")), vec![], vec![]),
+        ("stage empty until 3s", "warn:opening-picture", set(atlas.clone(), &["params", "startAt"], json!(3)), vec![], vec![]),
+        ("first number at 3.4s", "warn:opening-number", set(base(kit, "demo-number-countup.json")?, &["params", "firstAt"], json!(2.4)), vec![], vec![]),
         ("headline number the chart does not show", "data-mismatch", set(data.clone(), &["hook", "0", "text"], json!("41% of athletes")), vec![], vec![]),
         ("data no chart draws", "data-unused", set(data.clone(), &["centerpiece"], json!("number-countup")), vec![], vec![]),
         ("data story opening on the last one's chart", "centerpiece-repeat", data.clone(), vec![row("meetcal", "data-story:attempt-lights")], vec![]),
@@ -283,6 +285,33 @@ mod tests {
         assert_eq!(pacing(reel("demo-tempo-rest-drop.json", 18.0, &[6.4])), Vec::<String>::new());
         let pressed = pacing(reel("demo-tempo-rest-drop.json", 18.0, &[5.5]));
         assert!(pressed.len() == 2 && pressed[0].contains("give it 6s") && pressed[1].contains("the next headline 0.2s later"), "{pressed:?}");
+    }
+
+    #[test]
+    fn the_opening_shows_a_picture_and_its_first_number() {
+        let opening = |file: &str, path: &[&str], value: Value| -> Vec<String> {
+            let spec = set(set(base(&kit(), file).unwrap(), &["names"], json!("demo")), path, value);
+            lint_spec_value(&kit(), &spec, &[], &[]).unwrap().into_iter().filter(|x| x.code.starts_with("opening")).map(|x| x.message).collect()
+        };
+        // A count is only there to read where it stops, not while it runs: 1.15s after it starts.
+        assert_eq!(opening("demo-number-countup.json", &["params", "firstAt"], json!(0.6)), Vec::<String>::new());
+        let late = opening("demo-number-countup.json", &["params", "firstAt"], json!(1.5));
+        assert!(late.len() == 1 && late[0].contains("\"3,200+\""), "{late:?}");
+        // Zero is where a count waits, but it can also be the number.
+        assert_eq!(opening("demo-number-countup.json", &["params", "beats", "0", "stats", "0", "value"], json!(0)), Vec::<String>::new());
+        // A headline with the number in it answers for a chart that builds up to its own. A
+        // year does not.
+        let hooked = |text: &str| {
+            let late = set(base(&kit(), "demo-number-countup.json").unwrap(), &["params", "firstAt"], json!(1.2));
+            let f = lint_spec_value(&kit(), &set(late, &["hook", "0", "text"], json!(text)), &[], &[]).unwrap();
+            f.iter().filter(|x| x.code.starts_with("opening")).count()
+        };
+        assert_eq!((hooked("3,200 athletes on start lists"), hooked("1 in 4 athletes"), hooked("The 2026 season"), hooked("Your 2nd meet")), (0, 0, 1, 1));
+        // Before the race this chart is an axis, names and a 50% line: no picture and no answer.
+        let waiting = opening("demo-bar-race.json", &["params", "raceAt"], json!(2.6));
+        assert!(waiting.len() == 2 && waiting[0].contains("no picture until 2.") && !waiting[1].contains("\"50%\""), "{waiting:?}");
+        // App screens are the picture themselves, so a number may come later in the story.
+        assert_eq!(opening("demo-cell-breakdown.json", &["names"], json!("demo")), Vec::<String>::new());
     }
 
     #[test]

@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 pub const VISIBLE: f32 = 0.02;
+/// How long a text stays the same before it counts as landed (0.3 s).
+pub const HOLD_FRAMES: usize = 9;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Flat {
@@ -105,6 +107,13 @@ pub struct TextEntry {
     pub end: f32,
     /// First time it is fully opaque and no longer moving (None: never).
     pub settled_at: Option<f32>,
+    /// The first reading it kept for [`HOLD_FRAMES`] at full strength, and since when. For a
+    /// counting number that is where the count stops, not the zero it waits at.
+    #[serde(default)]
+    pub landed: Option<(f32, String)>,
+    /// Its text changes while it is up, as a counting number's does.
+    #[serde(default)]
+    pub counts: bool,
     pub bbox: [f32; 4],
     pub max_opacity: f32,
 }
@@ -163,6 +172,8 @@ impl Manifest {
         let mut texts: BTreeMap<String, TextEntry> = BTreeMap::new();
         let mut colors: BTreeMap<Rgb, ColorUse> = BTreeMap::new();
         let mut last_text: BTreeMap<String, ([f32; 4], f32, usize)> = BTreeMap::new();
+        // Each text as it reads now, and since which frame.
+        let mut reads: BTreeMap<String, (String, usize)> = BTreeMap::new();
         let mut end_start: Option<f32> = None;
         let mut pill_last_change: Option<usize> = None;
         let mut pill_prev: Option<([f32; 4], f32)> = None;
@@ -194,6 +205,8 @@ impl Manifest {
                         start: t,
                         end: t,
                         settled_at: None,
+                        landed: None,
+                        counts: false,
                         bbox: f.bbox,
                         max_opacity: 0.0,
                     });
@@ -213,6 +226,18 @@ impl Manifest {
                         if e.settled_at.is_none() && still && *prev_o >= 0.995 && f.opacity >= 0.995 && *prev_f + 1 == frame {
                             e.settled_at = Some(*prev_f as f32 / FPS);
                         }
+                    }
+                    let (reading, since) = reads.entry(f.id.clone()).or_insert_with(|| (text.clone(), frame));
+                    e.counts |= reading != text;
+                    if reading != text || f.opacity < 0.95 {
+                        (*reading, *since) = (text.clone(), frame + usize::from(f.opacity < 0.95));
+                    }
+                    let zero = |t: &str| t.contains('0') && !t.contains(|c: char| ('1'..='9').contains(&c));
+                    if e.landed.as_ref().is_some_and(|(_, held)| held != text && zero(held)) {
+                        e.landed = None;
+                    }
+                    if e.landed.is_none() && frame >= *since + HOLD_FRAMES {
+                        e.landed = Some((*since as f32 / FPS, text.clone()));
                     }
                     last_text.insert(f.id.clone(), (f.bbox, f.opacity, frame));
                 }

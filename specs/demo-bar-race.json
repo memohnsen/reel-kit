@@ -45,6 +45,8 @@
     "scaleMax": 80,
     "line": 50,
     "lineLabel": "50%",
+    "appearAt": 0.2,
+    "raceAt": 0.6,
     "bars": [
       {
         "label": "Band A",

@@ -7,7 +7,7 @@ use crate::components::endcard::{EndCard, STAGE_OUT_LEAD};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP, violates, zones_hit};
 use crate::findings::Finding;
 use crate::ledger::LedgerRow;
-use crate::manifest::{Manifest, VISIBLE};
+use crate::manifest::{Manifest, Track, VISIBLE};
 use crate::spec::Spec;
 use serde::Serialize;
 use std::collections::BTreeMap;
@@ -191,10 +191,96 @@ pub fn lint_pacing(m: &Manifest) -> Vec<Finding> {
     f
 }
 
+/// The picture, and the first number of a reel that is about numbers, are up by now.
+pub const OPENING_SECONDS: f32 = 2.0;
+/// The share of the stage a picture covers.
+const MIN_PICTURE: f32 = 0.05;
+/// Thinner shapes are axes and rules, and smaller text is labels: an empty chart, not a picture.
+const MIN_SHAPE: f32 = 8.0;
+const MIN_PICTURE_TEXT: f32 = 84.0;
+/// A still number shorter than this (its whole line, in px) labels an axis or a reference line.
+const MIN_VALUE_HEIGHT: f32 = 42.0;
+
+/// `41%`, `1,096+`, `322 reps` or `1 in 6`, but not `2nd`, `6-12 mo` or a sentence.
+fn is_value(text: &str) -> bool {
+    let number = text.trim_start_matches(['+', '-', '$']);
+    let unit = number.trim_start_matches(|c: char| c.is_ascii_digit() || c == ',' || c == '.');
+    if unit.len() == number.len() {
+        return false;
+    }
+    match unit.strip_prefix(' ') {
+        Some(word) => word.chars().all(char::is_alphabetic) || word.strip_prefix("in ").is_some_and(|n| n.parse::<u32>().is_ok()),
+        None => matches!(unit, "" | "%" | "+" | "x"),
+    }
+}
+
+/// Whether a headline already gives a number, other than a year.
+fn states_a_number(line: &str) -> bool {
+    line.split_whitespace().map(|w| w.trim_matches(|c: char| !c.is_alphanumeric() && !matches!(c, '%' | '+'))).any(|w| {
+        let year = w.len() == 4 && (w.starts_with("19") || w.starts_with("20")) && w.chars().all(|c| c.is_ascii_digit());
+        is_value(w) && !year
+    })
+}
+
+/// People decide in the first seconds whether to stay, so the opening shows the picture, not
+/// a headline over an empty stage or a chart still waiting for its numbers.
+pub fn lint_opening(m: &Manifest, tokens: &Tokens) -> Vec<Finding> {
+    let mut f = Vec::new();
+    let limit = OPENING_SECONDS + SLACK;
+    let stage: Vec<&Track> = m.tracks.iter().filter(|t| !matches!(t.role.as_str(), "background" | "hook" | "debug") && !t.role.starts_with("end-card")).collect();
+    let sample = |t: &Track, frame: usize| t.samples.binary_search_by(|s| (s[0] as usize).cmp(&frame)).ok().map(|i| t.samples[i]);
+
+    // How much of the stage is covered, on a grid of 20 px cells.
+    let s = tokens.stage;
+    let covered = |frame: usize| {
+        let drawn = |t: &Track| {
+            let s = sample(t, frame)?;
+            let (w, h) = (s[3] - s[1], s[4] - s[2]);
+            let picture = if t.kind == "text" { h >= MIN_PICTURE_TEXT } else { w.min(h) >= MIN_SHAPE };
+            (picture && s[5] >= 0.5).then_some(s)
+        };
+        let boxes: Vec<[f32; 6]> = stage.iter().filter_map(|t| drawn(t)).collect();
+        let (columns, rows) = ((s.w / 20.0) as usize, (s.h / 20.0) as usize);
+        let cells = (0..columns * rows).filter(|i| {
+            let (x, y) = (s.x + 20.0 * ((i % columns) as f32 + 0.5), s.y + 20.0 * ((i / columns) as f32 + 0.5));
+            boxes.iter().any(|b| x + 10.0 > b[1] && x - 10.0 < b[3] && y + 10.0 > b[2] && y - 10.0 < b[4])
+        });
+        cells.count() as f32 / (columns * rows) as f32
+    };
+    match (0..m.frames).find(|frame| covered(*frame) >= MIN_PICTURE).map(|frame| frame as f32 / m.fps) {
+        Some(at) if at <= limit => {}
+        Some(at) => f.push(Finding::warn("opening-picture", format!("the stage has no picture until {at:.1}s, only labels at most; bring it in by {OPENING_SECONDS:.0}s"))),
+        None => f.push(Finding::warn("opening-picture", format!("the stage never has a picture, only labels at most; show one by {OPENING_SECONDS:.0}s"))),
+    }
+
+    // App screens and icons are what their reel is about, and a headline with the number in it
+    // gives the answer while the chart builds up to it.
+    let headline = m.texts.iter().filter(|e| e.id.starts_with("hook.b0.")).any(|e| states_a_number(&e.text));
+    if headline || stage.iter().any(|t| t.kind == "image" && t.samples.iter().any(|s| s[0] / m.fps <= limit && s[5] >= 0.5)) {
+        return f;
+    }
+    let first = m
+        .texts
+        .iter()
+        .filter(|e| e.role == "centerpiece")
+        .filter_map(|e| {
+            let (at, text) = e.landed.as_ref()?;
+            let line = stage.iter().find(|t| t.id == e.id).and_then(|t| sample(t, (at * m.fps).round() as usize))?;
+            let shown = e.counts || e.color == tokens.colors.accent || line[4] - line[2] >= MIN_VALUE_HEIGHT;
+            (is_value(text) && shown).then_some((*at, text))
+        })
+        .min_by(|a, b| a.0.total_cmp(&b.0));
+    if let Some((at, text)) = first.filter(|(at, _)| *at > limit) {
+        f.push(Finding::warn("opening-number", format!("the first number, {text:?}, is only there to read at {at:.1}s; start it sooner or count faster, so it lands by {OPENING_SECONDS:.0}s")));
+    }
+    f
+}
+
 pub fn lint_manifest(m: &Manifest, tokens: &Tokens) -> Vec<Finding> {
     let mut f = Vec::new();
     f.extend(lint_length(m.duration));
     f.extend(lint_pacing(m));
+    f.extend(lint_opening(m, tokens));
     match m.hook_settled {
         Some(s) if s <= 1.0 + 1e-3 => {}
         Some(s) => f.push(Finding::error("hook-late", format!("the hook is fully on screen only at {s:.2}s; it must be readable by 1.0s"))),

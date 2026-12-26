@@ -29,7 +29,8 @@
         "2026-11-28": 1
       },
       "order": "row",
-      "stagger": 0.12,
+      "startAt": 0.3,
+      "stagger": 0.05,
       "highlight": {
         "date": "2026-11-21",
         "label": "Two sessions on Sat, Nov 21"

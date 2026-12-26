@@ -423,9 +423,9 @@ mod tests {
     #[test]
     fn a_reel_opens_with_a_number_and_keeps_its_sample_and_filter_up() {
         for demo in ["columns", "crowd", "lights", "lines", "scale"] {
-            let m = Manifest::build(&plan(demo, |_| {}).unwrap());
-            let number = |t: &&crate::manifest::TextEntry| t.id.starts_with("chart0.") && t.text.chars().all(|c| c.is_ascii_digit() || c == '%');
-            assert!(m.texts.iter().filter(number).any(|t| t.settled_at.is_some_and(|s| s <= 2.0)), "{demo} shows no number by 2 s");
+            let plan = plan(demo, |_| {}).unwrap();
+            let m = Manifest::build(&plan);
+            assert_eq!(crate::lint::lint_opening(&m, &plan.tokens).iter().map(|f| &f.message).collect::<Vec<_>>(), Vec::<&String>::new(), "{demo}");
             let end = m.end_card_start.unwrap() - 0.5;
             let up = |prefix: &str, at: f32| m.texts.iter().any(|t| t.id.starts_with(prefix) && t.start <= at && t.end > at && t.max_opacity > 0.9);
             assert!(up("story.filter", 1.0) && up("story.filter", end), "{demo} loses its filter");

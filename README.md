@@ -268,7 +268,7 @@ x=960 (manifest bounds and pixels); a denied athlete name (manifest and OCR of
 last 2 reels, or a data story opening on the same chart as one of them; a number in a data
 story's copy that its data does not give; a frame differing from the previous by 20 or more.
 
-WARN: shorter than 7 s; anything under Pacing below; more than 3 lines in a beat; end card shorter
+WARN: shorter than 7 s; anything under Pacing or The first 2 seconds below; more than 3 lines in a beat; end card shorter
 than 1.8 s; frame difference 12 to 20; the words all, every, first, only, most;
 a track from the brand's last 3 reels. Every report also reminds you to check
 captures for USAW, WSO and host logos by eye.
@@ -286,6 +286,20 @@ These are warnings, so fix them by giving the beat more time or cutting a screen
 speeding the motion up. The kit knows about presses only when the centerpiece reports
 them: implement `clicks()` in any centerpiece with a pointer or a button press. It cannot
 judge how fast a cursor or camera moves, so watch the draft for that.
+
+### The first 2 seconds
+
+People decide early whether to keep watching, so `reel check`, `reel draft` and
+`reel render` also warn, before drawing anything, when by 2 s:
+
+- the stage has no picture yet. A chart that is only an axis and labels is not one
+- a reel about numbers has none to read yet, in the headline or on the stage. A count is
+  there to read when it stops, not while it runs, and axis and reference labels do not count
+
+Reels that open on app screens or icons only need the picture. Fix a warning with the
+centerpiece's own timing, such as `startAt`, `firstAt` or `raceAt`; its header lists them.
+A `data-story` opens in time by itself, except `lines` with a `ride` and no `highlight`. The check cannot tell whether the first number is
+the one the headline is about, so look at the opening in `reel sheet`.
 
 ## Brand rules the components enforce
 

@@ -12,6 +12,8 @@
       "highlight": { "index": 9, "label": "322 reps" }
     },
     "anchor": 0.5,
+    "startAt": 0.3,
+    "drawFor": 0.8,
     "stats": [
       { "label": "Planned", "value": 3400 },
       { "label": "Logged", "value": 3246 },

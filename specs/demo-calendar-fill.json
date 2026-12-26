@@ -25,7 +25,8 @@
       "2026-11-28": 1
     },
     "order": "column",
-    "stagger": 0.09,
+    "startAt": 0.3,
+    "stagger": 0.05,
     "count": {
       "label": "sessions logged"
     },
