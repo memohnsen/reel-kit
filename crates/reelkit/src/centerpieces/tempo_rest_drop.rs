@@ -56,8 +56,11 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::color::Rgb;
+use crate::components::capture::Shot;
+use crate::components::device::Device;
+use crate::components::pointer::{Pointer, Ring, glide};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Clip, ImageNode, Node, PathBuilder, RectNode, Role, Stroke};
+use crate::display::{Clip, Node, RectNode, Role, Stroke};
 use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, smoothstep, spring_critical};
 use anyhow::{Result, bail};
 use serde::Deserialize;
@@ -226,13 +229,6 @@ struct Params {
     squash: f32,
 }
 
-#[derive(Clone, Debug)]
-struct Media {
-    name: String,
-    w: f32,
-    h: f32,
-}
-
 /// canvas = o + capture * k
 #[derive(Clone, Copy, Debug)]
 struct Map {
@@ -253,20 +249,15 @@ impl Map {
 #[derive(Debug)]
 pub struct TempoRestDrop {
     p: Params,
-    console: Vec<Media>,
-    phone: Vec<Media>,
-    bezel: Media,
-    flyers: Vec<Media>,
-    ink: Rgb,
+    console: Vec<Shot>,
+    phone: Vec<Shot>,
+    device: Device,
+    flyers: Vec<Shot>,
+    pointer: Pointer,
     canvas: Rgb,
     accent: Rgb,
     border: Rgb,
     stroke_w: f32,
-}
-
-fn media(cx: &BuildCx, reference: &str) -> Result<Media> {
-    let e = cx.media(reference)?;
-    Ok(Media { name: e.name.clone(), w: e.w as f32, h: e.h as f32 })
 }
 
 fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
@@ -287,17 +278,22 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     if p.cursor.keys.is_empty() {
         bail!("the cursor needs at least one key");
     }
-    let console = p.console.frames.iter().map(|f| media(cx, &f.media)).collect::<Result<Vec<_>>>()?;
-    let phone = p.phone.frames.iter().map(|f| media(cx, &f.media)).collect::<Result<Vec<_>>>()?;
-    let bezel = media(cx, &p.phone.bezel)?;
-    let flyers = p.flyers.iter().map(|f| media(cx, &f.from)).collect::<Result<Vec<_>>>()?;
+    let console = p.console.frames.iter().map(|f| Shot::load(cx, &f.media)).collect::<Result<Vec<_>>>()?;
+    let phone = p.phone.frames.iter().map(|f| Shot::load(cx, &f.media)).collect::<Result<Vec<_>>>()?;
+    let device = Device::framed(cx, &p.phone.bezel, p.phone.screen, p.phone.radius)?;
+    let flyers = p.flyers.iter().map(|f| Shot::load(cx, &f.from)).collect::<Result<Vec<_>>>()?;
     let c = &cx.tokens.colors;
     Ok(Box::new(TempoRestDrop {
         console,
         phone,
-        bezel,
+        device,
         flyers,
-        ink: c.ink,
+        pointer: Pointer {
+            size: 1.7,
+            edge: Stroke::solid(c.canvas, 2.5),
+            ring: Ring { stroke: Stroke::solid(c.accent, 4.0), radius: [12.0, 56.0], dur: 0.5, opacity: 0.85 },
+            ..Pointer::new(cx.tokens)
+        },
         canvas: c.canvas,
         accent: c.accent,
         border: c.border,
@@ -306,12 +302,8 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     }))
 }
 
-fn image(id: String, m: &Media, map: Map, opacity: f32) -> Node {
-    ImageNode { id, role: Role::Capture, media: m.name.clone(), x: map.ox, y: map.oy, w: m.w * map.k, h: m.h * map.k, opacity, mips: false, video_start: None }.into()
-}
-
 /// Real frames cross-faded in place: only the frames still showing are drawn.
-fn stack(id: &str, frames: &[FrameP], media: &[Media], t: f32, map: Map) -> Vec<Node> {
+fn stack(id: &str, frames: &[FrameP], shots: &[Shot], t: f32, map: Map) -> Vec<Node> {
     let alpha = |i: usize| if i == 0 { 1.0 } else { smoothstep(progress(t, frames[i].at, frames[i].fade)) };
     let mut first = 0;
     for i in 0..frames.len() {
@@ -321,7 +313,7 @@ fn stack(id: &str, frames: &[FrameP], media: &[Media], t: f32, map: Map) -> Vec<
     }
     (first..frames.len())
         .filter(|&i| alpha(i) > 0.0)
-        .map(|i| image(format!("{id}.f{i}"), &media[i], map, alpha(i)))
+        .map(|i| shots[i].at(&format!("{id}.f{i}"), map.ox, map.oy, map.k, alpha(i)))
         .collect()
 }
 
@@ -371,12 +363,12 @@ impl TempoRestDrop {
         let ph = &self.p.phone;
         let (rect, _, _) = self.phone_pose(t);
         let rise = if t < ph.enter_at { 560.0 } else { 560.0 * (1.0 - spring_critical(t - ph.enter_at, 7.0).clamp(0.0, 1.0)) };
-        let b = rect[2] / self.bezel.w;
+        let b = rect[2] / self.device.frame[0];
         let first = &self.phone[0];
         let crop = ph.crop.unwrap_or([0.0, 0.0, first.w, first.h]);
-        let kk = ph.screen[2] / crop[2] * b;
-        let ox = rect[0] + ph.screen[0] * b - crop[0] * kk;
-        let oy = rect[1] + rise + ph.screen[1] * b - crop[1] * kk;
+        let [sx, sy, sw, _] = self.device.screen_at(rect[0], rect[1] + rise, b);
+        let kk = sw / crop[2];
+        let (ox, oy) = (sx - crop[0] * kk, sy - crop[1] * kk);
         (rise, Map { k: kk, ox, oy })
     }
 
@@ -392,54 +384,13 @@ impl TempoRestDrop {
             let m = ease_in_out_cubic(progress(t, start, k.at - start));
             let from = keys[i - 1].pos;
             let d = ((k.pos[0] - from[0]).powi(2) + (k.pos[1] - from[1]).powi(2)).sqrt();
-            let arc = if k.straight { 0.0 } else { (d * 0.12).min(40.0) * (m * std::f32::consts::PI).sin() };
-            pos = [lerp(from[0], k.pos[0], m), lerp(from[1], k.pos[1], m) - arc];
+            let bow = if k.straight { 0.0 } else { (d * 0.12).min(40.0) };
+            pos = glide(from.into(), k.pos.into(), m, bow).into();
             if t < k.at {
                 break;
             }
         }
         pos
-    }
-
-    /// The pointer with its tip at (x, y).
-    fn pointer(&self, x: f32, y: f32, t: f32, a: f32) -> Vec<Node> {
-        if a <= 0.002 {
-            return vec![];
-        }
-        let c = &self.p.cursor;
-        let mut squeeze: f32 = 0.0;
-        let mut v = Vec::new();
-        for (i, &pt) in c.presses.iter().enumerate() {
-            let q = t - pt;
-            if (0.0..0.24).contains(&q) {
-                squeeze = squeeze.max((q / 0.24 * std::f32::consts::PI).sin());
-            }
-            if (0.0..0.5).contains(&q) {
-                let reach = (SAFE_RIGHT - 3.0 - x).clamp(14.0, 56.0);
-                let r = 12.0 + (reach - 12.0) * ease_out_cubic(q / 0.5);
-                v.push(RectNode::new(format!("trd.cursor.pulse{i}"), Role::Centerpiece, x - r, y - r, 2.0 * r, 2.0 * r).stroke(Stroke::solid(self.accent, 4.0)).rx(r).opacity(0.85 * (1.0 - q / 0.5)).into());
-            }
-        }
-        for h in &c.holds {
-            if t >= h[0] && t <= h[1] {
-                squeeze = squeeze.max(smoothstep(progress(t, h[0], 0.12)) * (1.0 - smoothstep(progress(t, h[1] - 0.12, 0.12))));
-            }
-        }
-        let s = 1.0 - 0.16 * squeeze;
-        let mut pb = PathBuilder::new();
-        let k = 1.7;
-        let pts = [(0.0, 0.0), (0.0, 25.0), (6.0, 19.5), (10.0, 28.5), (14.0, 26.8), (10.2, 18.0), (18.0, 18.0)];
-        pb.move_to(pts[0].0 * k, pts[0].1 * k);
-        for (px, py) in &pts[1..] {
-            pb.line_to(px * k, py * k);
-        }
-        pb.close();
-        let mut path = pb.build("trd.cursor.arrow", Role::Centerpiece);
-        path.fill = Some(self.ink);
-        path.stroke = Some(Stroke::solid(self.canvas, 2.5));
-        path.opacity = 1.0;
-        v.push(Node::group(vec![path.into()]).transform(Affine::translate(x, y).then(Affine::scale(s, s))).node());
-        vec![Node::group(v).opacity(a).node()]
     }
 
     fn console_nodes(&self, t: f32) -> Vec<Node> {
@@ -475,12 +426,12 @@ impl TempoRestDrop {
         }
         let (rise, map) = self.phone_map(t);
         let (rect, clip, border) = self.phone_pose(t);
-        let b = rect[2] / self.bezel.w;
+        let b = rect[2] / self.device.frame[0];
         let (bx, by) = (rect[0], rect[1] + rise);
-        let (sx, sy, sw, sh) = (bx + ph.screen[0] * b, by + ph.screen[1] * b, ph.screen[2] * b, ph.screen[3] * b);
+        let [sx, sy, sw, sh] = self.device.screen_at(bx, by, b);
         let mut kids = vec![RectNode::new("trd.phone.under", Role::Centerpiece, sx, sy, sw, sh).fill(self.canvas).rx(ph.radius * b).into()];
         kids.push(Node::group(stack("trd.phone", &ph.frames, &self.phone, t, map)).clip(Clip { x: sx, y: sy, w: sw, h: sh, rx: ph.radius * b }).node());
-        kids.push(image("trd.phone.bezel".into(), &self.bezel, Map { k: b, ox: bx, oy: by }, 1.0));
+        kids.extend(self.device.bezel_node("trd.phone.bezel", bx, by, b));
         // a soft cut at the clip window's bottom edge (gone once it is a bordered window)
         let n = 28;
         let band = ph.fade;
@@ -532,20 +483,8 @@ impl TempoRestDrop {
             if fade > 0.0 {
                 let bottom = cy + a0[3] * s / 2.0;
                 let tf = Affine::translate(cx, bottom).then(Affine::scale(s * qx, s * qy)).then(Affine::translate(-acx, -(a0[1] + a0[3])));
-                let k = cmap.k;
-                let img = ImageNode {
-                    id: format!("trd.flyer{i}"),
-                    role: Role::Capture,
-                    media: m.name.clone(),
-                    x: a0[0] - f.src[0] * k,
-                    y: a0[1] - f.src[1] * k,
-                    w: m.w * k,
-                    h: m.h * k,
-                    opacity: 1.0,
-                    mips: false,
-                    video_start: None,
-                };
-                let crop = Node::group(vec![img.into()]).clip(Clip { x: a0[0], y: a0[1], w: a0[2], h: a0[3], rx: 4.0 }).node();
+                let img = m.at(&format!("trd.flyer{i}"), a0[0] - f.src[0] * cmap.k, a0[1] - f.src[1] * cmap.k, cmap.k, 1.0);
+                let crop = Node::group(vec![img]).clip(Clip { x: a0[0], y: a0[1], w: a0[2], h: a0[3], rx: 4.0 }).node();
                 let ring_a = smoothstep(progress(t, f.lift, 0.15)) * (1.0 - smoothstep(progress(t, f.land - 0.05, 0.12)));
                 let ring = RectNode::new(format!("trd.flyer{i}.edge"), Role::Centerpiece, a0[0] - 4.0, a0[1] - 3.0, a0[2] + 8.0, a0[3] + 6.0)
                     .stroke(Stroke::solid(self.accent, 2.0 / s.max(0.5)))
@@ -580,8 +519,7 @@ impl Centerpiece for TempoRestDrop {
         let ca = smoothstep(progress(t, c.in_at, 0.25)) * (1.0 - smoothstep(progress(t, c.out_at, 0.3)));
         if ca > 0.0 {
             let (map, _) = self.console_view(t);
-            let [x, y] = map.pt(self.cursor_pos(t));
-            v.extend(self.pointer(x, y, t, ca));
+            v.extend(self.pointer.node("trd.cursor", map.pt(self.cursor_pos(t)).into(), t, &c.presses, &c.holds, ca));
         }
         v
     }

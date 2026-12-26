@@ -171,6 +171,19 @@ impl Node {
     pub fn group(children: Vec<Node>) -> GroupNode {
         GroupNode { transform: Affine::IDENTITY, opacity: 1.0, clip: None, children }
     }
+
+    /// The same node with `suffix` on every id, for drawing it more than once in a frame.
+    pub fn with_suffix(self, suffix: &str) -> Node {
+        let named = |id: String| format!("{id}{suffix}");
+        match self {
+            Node::Rect(n) => Node::Rect(RectNode { id: named(n.id), ..n }),
+            Node::Text(n) => Node::Text(TextNode { id: named(n.id), ..n }),
+            Node::Image(n) => Node::Image(ImageNode { id: named(n.id), ..n }),
+            Node::Path(n) => Node::Path(PathNode { id: named(n.id), ..n }),
+            Node::Glow(n) => Node::Glow(GlowNode { id: named(n.id), ..n }),
+            Node::Group(g) => Node::Group(GroupNode { children: g.children.into_iter().map(|c| c.with_suffix(suffix)).collect(), ..g }),
+        }
+    }
 }
 
 impl GroupNode {

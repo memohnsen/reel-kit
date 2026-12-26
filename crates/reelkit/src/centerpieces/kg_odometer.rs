@@ -37,8 +37,10 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::color::Rgb;
+use crate::components::capture::Shot;
+use crate::components::device::tilted;
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Anchor, Clip, GroupNode, ImageNode, Node, RectNode, Role, TextStyle, text};
+use crate::display::{Anchor, Clip, Node, Role, TextStyle, text};
 use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress};
 use anyhow::{Result, bail};
 use serde::Deserialize;
@@ -193,14 +195,6 @@ struct Params {
     lists: Vec<ListP>,
 }
 
-/// A resolved media file: its name and pixel size.
-#[derive(Clone, Debug)]
-struct Src {
-    name: String,
-    w: f32,
-    h: f32,
-}
-
 /// One roll of the kg value: from `from` (None: blank) to `to`, landing at `start + dur`.
 #[derive(Clone, Debug)]
 struct Roll {
@@ -221,7 +215,7 @@ impl Roll {
 #[derive(Debug)]
 pub struct KgOdometer {
     p: Params,
-    media: BTreeMap<String, Src>,
+    media: BTreeMap<String, Shot>,
     rolls: Vec<Roll>,
     chips: Vec<Frame>,
     ink: Rgb,
@@ -234,12 +228,7 @@ pub struct KgOdometer {
     letter_spacing_em: f32,
 }
 
-fn src(cx: &BuildCx, reference: &str) -> Result<Src> {
-    let e = cx.media(reference)?;
-    Ok(Src { name: e.name.clone(), w: e.w as f32, h: e.h as f32 })
-}
-
-fn inside(crop: [f32; 4], s: &Src) -> bool {
+fn inside(crop: [f32; 4], s: &Shot) -> bool {
     crop[0] >= 0.0 && crop[1] >= 0.0 && crop[0] + crop[2] <= s.w + 0.5 && crop[1] + crop[3] <= s.h + 0.5 && crop[2] > 0.0 && crop[3] > 0.0
 }
 
@@ -248,7 +237,7 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     let mut media = BTreeMap::new();
     let mut need = |r: &str, crop: Option<[f32; 4]>, what: &str| -> Result<()> {
         if !media.contains_key(r) {
-            media.insert(r.to_string(), src(cx, r)?);
+            media.insert(r.to_string(), Shot::load(cx, r)?);
         }
         if let Some(c) = crop {
             if !inside(c, &media[r]) {
@@ -345,37 +334,6 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     }))
 }
 
-/// `crop` of `s` drawn into `dest` (canvas or local), clipped to it. Non-uniform
-/// scale is allowed (blank patches are stretched).
-fn crop_node(id: &str, s: &Src, crop: [f32; 4], dest: [f32; 4], opacity: f32) -> Node {
-    let kx = dest[2] / crop[2];
-    let ky = dest[3] / crop[3];
-    let img = ImageNode {
-        id: id.to_string(),
-        role: Role::Capture,
-        media: s.name.clone(),
-        x: dest[0] - crop[0] * kx,
-        y: dest[1] - crop[1] * ky,
-        w: s.w * kx,
-        h: s.h * ky,
-        opacity: 1.0,
-        mips: false,
-        video_start: None,
-    };
-    Node::group(vec![img.into()]).clip(Clip { x: dest[0], y: dest[1], w: dest[2], h: dest[3], rx: 0.0 }).opacity(opacity).node()
-}
-
-/// A copy of `node` whose ids all end in `suffix`, so each strip is tracked on its own.
-fn with_suffix(node: &Node, suffix: &str) -> Node {
-    match node {
-        Node::Rect(r) => Node::Rect(RectNode { id: format!("{}{suffix}", r.id), ..r.clone() }),
-        Node::Image(i) => Node::Image(ImageNode { id: format!("{}{suffix}", i.id), ..i.clone() }),
-        Node::Text(t) => Node::Text(crate::display::TextNode { id: format!("{}{suffix}", t.id), ..t.clone() }),
-        Node::Group(g) => Node::Group(GroupNode { children: g.children.iter().map(|c| with_suffix(c, suffix)).collect(), ..g.clone() }),
-        other => other.clone(),
-    }
-}
-
 /// Damped landing bump: 0 before `land`, a first positive lobe, then it dies out.
 fn squash(t: f32, land: f32) -> f32 {
     let q = t - land;
@@ -386,7 +344,7 @@ fn squash(t: f32, land: f32) -> f32 {
 }
 
 impl KgOdometer {
-    fn src(&self, r: &str) -> &Src {
+    fn src(&self, r: &str) -> &Shot {
         &self.media[r]
     }
 
@@ -449,13 +407,13 @@ impl KgOdometer {
         let c = &self.p.card;
         let dest = self.card_map(c.crop);
         let (base, incoming) = self.base(t);
-        let mut kids = vec![crop_node("odo.card.base", self.src(&self.p.states[&base].card), c.crop, dest, 1.0)];
+        let mut kids = vec![self.src(&self.p.states[&base].card).crop("odo.card.base", c.crop, dest, 1.0)];
         if let Some((st, a)) = &incoming {
-            kids.push(crop_node("odo.card.next", self.src(&self.p.states[st].card), c.crop, dest, *a));
+            kids.push(self.src(&self.p.states[st].card).crop("odo.card.next", c.crop, dest, *a));
         }
         // The chip's own spot is painted blank: the hero chip is drawn on top (or is lifted out).
         let blank_src = self.src(&self.p.states[&base].card);
-        kids.push(crop_node("odo.card.chiprow", blank_src, c.row_blank, self.card_map(c.chip_row), 1.0));
+        kids.push(blank_src.crop("odo.card.chiprow", c.row_blank, self.card_map(c.chip_row), 1.0));
         kids.extend(self.cell_nodes(t));
         let l = self.lift(t);
         let dim = 1.0 - 0.68 * l;
@@ -483,11 +441,11 @@ impl KgOdometer {
             let d = self.card_map(*cell);
             let h = d[3];
             let dir = if up { -1.0 } else { 1.0 };
-            let mut kids = vec![crop_node(&format!("odo.cell{i}.blank"), new, self.p.card.cell_blank, d, 1.0)];
+            let mut kids = vec![new.crop(&format!("odo.cell{i}.blank"), self.p.card.cell_blank, d, 1.0)];
             if k < 1.0 {
-                kids.push(crop_node(&format!("odo.cell{i}.old"), old, *cell, [d[0], d[1] + dir * k * h, d[2], h], 1.0));
+                kids.push(old.crop(&format!("odo.cell{i}.old"), *cell, [d[0], d[1] + dir * k * h, d[2], h], 1.0));
             }
-            let moving = Node::group(vec![crop_node(&format!("odo.cell{i}.new"), new, *cell, [d[0], d[1] - dir * (1.0 - k) * h, d[2], h], 1.0)])
+            let moving = Node::group(vec![new.crop(&format!("odo.cell{i}.new"), *cell, [d[0], d[1] - dir * (1.0 - k) * h, d[2], h], 1.0)])
                 .transform(Affine::scale_about(1.0 + 0.5 * q, 1.0 - q, d[0], d[1] + h * 0.8))
                 .node();
             kids.push(moving);
@@ -522,38 +480,10 @@ impl KgOdometer {
         let local: Vec<Node> = layers
             .iter()
             .enumerate()
-            .map(|(i, (f, a))| crop_node(&format!("odo.chip{i}"), self.src(&f.media), f.crop, [0.0, 0.0, f.crop[2], f.crop[3]], if i == 0 { 1.0 } else { *a }))
+            .map(|(i, (f, a))| self.src(&f.media).crop(&format!("odo.chip{i}"), f.crop, [0.0, 0.0, f.crop[2], f.crop[3]], if i == 0 { 1.0 } else { *a }))
             .collect();
-        let tilt = self.tilt(t);
-        let mut v = Vec::new();
-        if tilt.abs() < 0.05 {
-            v.push(Node::group(local).transform(Affine::translate(x, y).then(Affine::scale(s, s))).node());
-        } else {
-            let (sn, cs) = tilt.to_radians().sin_cos();
-            let f = self.p.hero.focal;
-            let project = |yc: f32| {
-                let ys = yc * s;
-                let pp = f / (f - ys * sn);
-                (ys * cs * pp, pp)
-            };
-            let (cxp, cyp) = (x + w * s / 2.0, y + h * s / 2.0);
-            for i in 0..CHIP_STRIPS {
-                let v0 = h * i as f32 / CHIP_STRIPS as f32;
-                let v1 = h * (i + 1) as f32 / CHIP_STRIPS as f32;
-                let (py0, _) = project(v0 - h / 2.0);
-                let (py1, _) = project(v1 - h / 2.0);
-                let (_, pm) = project((v0 + v1) / 2.0 - h / 2.0);
-                let sy = (py1 - py0) / (v1 - v0);
-                let tr = Affine::translate(cxp, cyp + py0).then(Affine::scale(s * pm, sy)).then(Affine::translate(-w / 2.0, -v0));
-                let pad = 0.8 / sy.max(0.01);
-                v.push(
-                    Node::group(local.iter().map(|n| with_suffix(n, &format!(".s{i}"))).collect())
-                        .clip(Clip { x: -w, y: v0 - pad, w: w * 3.0, h: (v1 - v0) + pad * 2.0, rx: 0.0 })
-                        .transform(tr)
-                        .node(),
-                );
-            }
-        }
+        let chip = tilted(local, [w, h], s, self.tilt(t), self.p.hero.focal, CHIP_STRIPS);
+        let mut v = vec![Node::group(vec![chip]).transform(Affine::translate(x + w * s / 2.0, y + h * s / 2.0)).node()];
         v.extend(self.list_nodes(t, x, y, s));
         v
     }
@@ -582,14 +512,14 @@ impl KgOdometer {
                 let src = self.src(&f.media);
                 let [cx0, cy0, cw, ch] = f.crop;
                 let solid = (ch - l.fade).max(0.0);
-                let mut parts = vec![crop_node(&format!("odo.list{li}.f{i}"), src, [cx0, cy0, cw, solid], [0.0, 0.0, cw, solid], 1.0)];
+                let mut parts = vec![src.crop(&format!("odo.list{li}.f{i}"), [cx0, cy0, cw, solid], [0.0, 0.0, cw, solid], 1.0)];
                 // The cut bottom edge fades out in bands of the real pixels.
                 let bands = 8;
                 for b in 0..bands {
                     let b0 = solid + (ch - solid) * b as f32 / bands as f32;
                     let bh = (ch - solid) / bands as f32;
                     let a = 1.0 - (b as f32 + 0.5) / bands as f32;
-                    parts.push(crop_node(&format!("odo.list{li}.f{i}.fade{b}"), src, [cx0, cy0 + b0, cw, bh], [0.0, b0, cw, bh], a));
+                    parts.push(src.crop(&format!("odo.list{li}.f{i}.fade{b}"), [cx0, cy0 + b0, cw, bh], [0.0, b0, cw, bh], a));
                 }
                 kids.push(Node::group(parts).opacity(if i == 0 { 1.0 } else { *a }).node());
             }

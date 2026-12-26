@@ -37,8 +37,10 @@ use super::{BuildCx, Centerpiece, CenterpieceInfo, FrameCx, params};
 use crate::affine::Affine;
 use crate::brand::BrandId;
 use crate::color::Rgb;
+use crate::components::capture::Shot;
+use crate::components::device::{Device, tilted};
 use crate::components::safezones::{SAFE_BOTTOM, SAFE_RIGHT, SAFE_TOP};
-use crate::display::{Clip, GroupNode, ImageNode, Node, RectNode, Role, Stroke};
+use crate::display::{Clip, Node, RectNode, Role, Stroke};
 use crate::ease::{ease_in_out_cubic, ease_out_cubic, lerp, progress, spring_critical};
 use anyhow::{Result, bail};
 use serde::Deserialize;
@@ -189,10 +191,8 @@ struct Params {
 }
 
 #[derive(Clone, Debug)]
-struct Media {
-    name: String,
-    w: f32,
-    h: f32,
+struct Screen {
+    shot: Shot,
     crop: [f32; 4],
     masks: Vec<[f32; 4]>,
 }
@@ -205,95 +205,46 @@ struct Pose {
     tilt: f32,
 }
 
-/// A device: an optional bezel image of `frame` size with a screen opening.
-#[derive(Clone, Debug)]
-struct Device {
-    bezel: Option<Media>,
-    frame: [f32; 2],
-    screen: [f32; 4],
-    radius: f32,
+/// A capture placed so its `crop` fills the device's screen opening, in frame pixels.
+fn on_screen(d: &Device, id: &str, m: &Screen, opacity: f32, offset: [f32; 2]) -> Node {
+    let [sx, sy, sw, sh] = d.screen;
+    let k = sw / m.crop[2];
+    let (x0, y0) = (sx - (m.crop[0] + offset[0]) * k, sy - (m.crop[1] + offset[1]) * k);
+    let mut kids: Vec<Node> = vec![RectNode::new(format!("{id}.black"), Role::Centerpiece, sx, sy, sw, sh).fill(BLACK).into(), m.shot.at(id, x0, y0, k, 1.0)];
+    for (i, r) in m.masks.iter().enumerate() {
+        kids.push(RectNode::new(format!("{id}.mask{i}"), Role::Centerpiece, x0 + r[0] * k, y0 + r[1] * k, r[2] * k, r[3] * k).fill(BLACK).into());
+    }
+    Node::group(kids).clip(Clip { x: sx, y: sy, w: sw, h: sh, rx: d.radius }).opacity(opacity).node()
 }
 
-impl Device {
-    /// A capture placed so its `crop` fills the screen opening, in frame pixels.
-    fn capture(&self, id: &str, m: &Media, opacity: f32, offset: [f32; 2]) -> Node {
-        let [sx, sy, sw, _] = self.screen;
-        let k = sw / m.crop[2];
-        let mut kids: Vec<Node> = vec![RectNode::new(format!("{id}.black"), Role::Centerpiece, sx, sy, sw, self.screen[3]).fill(BLACK).into()];
-        kids.push(
-            ImageNode {
-                id: id.to_string(),
-                role: Role::Capture,
-                media: m.name.clone(),
-                x: sx - (m.crop[0] + offset[0]) * k,
-                y: sy - (m.crop[1] + offset[1]) * k,
-                w: m.w * k,
-                h: m.h * k,
-                opacity: 1.0,
-                mips: false,
-                video_start: None,
-            }
-            .into(),
-        );
-        for (i, r) in m.masks.iter().enumerate() {
-            let x = sx + (r[0] - m.crop[0] - offset[0]) * k;
-            let y = sy + (r[1] - m.crop[1] - offset[1]) * k;
-            kids.push(RectNode::new(format!("{id}.mask{i}"), Role::Centerpiece, x, y, r[2] * k, r[3] * k).fill(BLACK).into());
-        }
-        Node::group(kids).clip(Clip { x: sx, y: sy, w: sw, h: self.screen[3], rx: self.radius }).opacity(opacity).node()
-    }
-
-    /// A capture region (capture pixels) mapped into frame pixels.
-    fn map(&self, m: &Media, crop: [f32; 4]) -> [f32; 4] {
-        let k = self.screen[2] / m.crop[2];
-        [self.screen[0] + (crop[0] - m.crop[0]) * k, self.screen[1] + (crop[1] - m.crop[1]) * k, crop[2] * k, crop[3] * k]
-    }
-
-    fn bezel_node(&self, id: &str) -> Option<Node> {
-        self.bezel.as_ref().map(|b| {
-            ImageNode {
-                id: id.to_string(),
-                role: Role::Capture,
-                media: b.name.clone(),
-                x: 0.0,
-                y: 0.0,
-                w: self.frame[0],
-                h: self.frame[1],
-                opacity: 1.0,
-                mips: false,
-                video_start: None,
-            }
-            .into()
-        })
-    }
+/// A capture region (capture pixels) mapped into frame pixels.
+fn map(d: &Device, m: &Screen, crop: [f32; 4]) -> [f32; 4] {
+    let k = d.screen[2] / m.crop[2];
+    [d.screen[0] + (crop[0] - m.crop[0]) * k, d.screen[1] + (crop[1] - m.crop[1]) * k, crop[2] * k, crop[3] * k]
 }
 
 #[derive(Debug)]
 pub struct DeviceHandoff {
     p: Params,
-    screens: BTreeMap<String, Media>,
+    screens: BTreeMap<String, Screen>,
     watch: Device,
-    phone: Option<(Device, Media, Media, [f32; 4])>,
-    flight_media: Vec<Media>,
+    phone: Option<(Device, Screen, Screen, [f32; 4])>,
+    flight_media: Vec<Screen>,
     accent: Rgb,
     border_strong: Rgb,
     stroke_w: f32,
 }
 
-fn media(cx: &BuildCx, reference: &str) -> Result<Media> {
-    let e = cx.media(reference)?;
-    let (w, h) = (e.w as f32, e.h as f32);
-    Ok(Media { name: e.name.clone(), w, h, crop: [0.0, 0.0, w, h], masks: Vec::new() })
+fn media(cx: &BuildCx, reference: &str) -> Result<Screen> {
+    let shot = Shot::load(cx, reference)?;
+    Ok(Screen { crop: [0.0, 0.0, shot.w, shot.h], shot, masks: Vec::new() })
 }
 
-fn device(cx: &BuildCx, bezel: &Option<String>, screen: Option<[f32; 4]>, first: &Media, radius: f32) -> Result<Device> {
+fn device(cx: &BuildCx, bezel: &Option<String>, screen: Option<[f32; 4]>, first: &Screen, radius: f32) -> Result<Device> {
     match (bezel, screen) {
-        (Some(b), Some(s)) => {
-            let m = media(cx, b)?;
-            Ok(Device { frame: [m.w, m.h], bezel: Some(m), screen: s, radius })
-        }
+        (Some(b), Some(s)) => Device::framed(cx, b, s, radius),
         (Some(_), None) => bail!("a bezel needs its screen opening [x, y, w, h]"),
-        (None, _) => Ok(Device { bezel: None, frame: [first.crop[2], first.crop[3]], screen: [0.0, 0.0, first.crop[2], first.crop[3]], radius }),
+        (None, _) => Ok(Device::bare([first.crop[2], first.crop[3]], radius)),
     }
 }
 
@@ -308,7 +259,7 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
             ScreenRef::Plain(r) => media(cx, r)?,
             ScreenRef::Cropped { media: r, crop, masks } => {
                 let m = media(cx, r)?;
-                Media { crop: crop.unwrap_or(m.crop), masks: masks.clone(), ..m }
+                Screen { crop: crop.unwrap_or(m.crop), masks: masks.clone(), ..m }
             }
         };
         screens.insert(id.clone(), m);
@@ -329,8 +280,8 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
     let phone = match &p.phone {
         Some(ph) => {
             let before = media(cx, &ph.before)?;
-            let before = Media { crop: ph.crop.unwrap_or(before.crop), ..before };
-            let after = Media { crop: before.crop, ..media(cx, &ph.after)? };
+            let before = Screen { crop: ph.crop.unwrap_or(before.crop), ..before };
+            let after = Screen { crop: before.crop, ..media(cx, &ph.after)? };
             let dev = device(cx, &ph.bezel, ph.screen, &before, ph.radius)?;
             let [x, y, w] = ph.rect;
             let h = w * dev.frame[1] / dev.frame[0];
@@ -362,16 +313,6 @@ fn build(v: &serde_json::Value, cx: &BuildCx) -> Result<Box<dyn Centerpiece>> {
         stroke_w: cx.tokens.tile.stroke_width,
         p,
     }))
-}
-
-/// A copy of `node` whose ids all end in `suffix`, so each strip is tracked on its own.
-fn with_suffix(node: &Node, suffix: &str) -> Node {
-    match node {
-        Node::Rect(r) => Node::Rect(RectNode { id: format!("{}{suffix}", r.id), ..r.clone() }),
-        Node::Image(i) => Node::Image(ImageNode { id: format!("{}{suffix}", i.id), ..i.clone() }),
-        Node::Group(g) => Node::Group(GroupNode { children: g.children.iter().map(|c| with_suffix(c, suffix)).collect(), ..g.clone() }),
-        other => other.clone(),
-    }
 }
 
 impl DeviceHandoff {
@@ -408,50 +349,10 @@ impl DeviceHandoff {
         let mut v: Vec<Node> = layers[first_full..]
             .iter()
             .enumerate()
-            .map(|(i, (id, a))| self.watch.capture(&format!("handoff.watch.screen{i}"), &self.screens[*id], if i == 0 { 1.0 } else { *a }, [0.0, 0.0]))
+            .map(|(i, (id, a))| on_screen(&self.watch, &format!("handoff.watch.screen{i}"), &self.screens[*id], if i == 0 { 1.0 } else { *a }, [0.0, 0.0]))
             .collect();
-        v.extend(self.watch.bezel_node("handoff.watch.bezel"));
+        v.extend(self.watch.bezel_node("handoff.watch.bezel", 0.0, 0.0, 1.0));
         v
-    }
-
-    /// Projected y (canvas px at scale 1, relative to centre) and horizontal scale of local row `y`.
-    fn project(&self, y: f32, tilt_deg: f32) -> (f32, f32) {
-        let (s, c) = tilt_deg.to_radians().sin_cos();
-        let f = self.p.focal;
-        let ys = y * self.unit();
-        let p = f / (f - ys * s);
-        (ys * c * p, p)
-    }
-
-    /// Place frame-pixel nodes by `pose`; tilted poses are cut into perspective strips.
-    fn placed(&self, pose: Pose, press: f32, local: Vec<Node>) -> Node {
-        let [fw, fh] = self.watch.frame;
-        let s = pose.scale * press;
-        let unit = self.unit();
-        let centred = Affine::translate(-fw / 2.0, -fh / 2.0);
-        if pose.tilt.abs() < 0.05 {
-            let t = Affine::translate(pose.cx, pose.cy).then(Affine::scale(s * unit, s * unit)).then(centred);
-            return Node::group(local).transform(t).node();
-        }
-        let mut strips = Vec::with_capacity(STRIPS);
-        for i in 0..STRIPS {
-            let y0 = -fh / 2.0 + fh * i as f32 / STRIPS as f32;
-            let y1 = -fh / 2.0 + fh * (i + 1) as f32 / STRIPS as f32;
-            let (py0, _) = self.project(y0, pose.tilt);
-            let (py1, _) = self.project(y1, pose.tilt);
-            let (_, pm) = self.project((y0 + y1) / 2.0, pose.tilt);
-            let sy = s * (py1 - py0) / (y1 - y0);
-            let sx = s * pm * unit;
-            let t = Affine::translate(pose.cx, pose.cy + s * py0).then(Affine::scale(sx, sy)).then(Affine::translate(0.0, -y0)).then(centred);
-            let pad = 0.8 / sy.max(0.01);
-            strips.push(
-                Node::group(local.iter().map(|n| with_suffix(n, &format!(".s{i}"))).collect())
-                    .clip(Clip { x: 0.0, y: y0 + fh / 2.0 - pad, w: fw, h: (y1 - y0) + pad * 2.0, rx: 0.0 })
-                    .transform(t)
-                    .node(),
-            );
-        }
-        Node::group(strips).node()
     }
 
     fn press(&self, t: f32) -> f32 {
@@ -468,7 +369,11 @@ impl DeviceHandoff {
     }
 
     fn watch_nodes(&self, t: f32) -> Vec<Node> {
-        vec![self.placed(self.pose(t), self.press(t), self.watch_local(t))]
+        // the perspective is that of the watch at scale 1, so it holds while the watch grows
+        let pose = self.pose(t);
+        let s = pose.scale * self.press(t);
+        let watch = tilted(self.watch_local(t), self.watch.frame, s * self.unit(), pose.tilt, s * self.p.focal, STRIPS);
+        vec![Node::group(vec![watch]).transform(Affine::translate(pose.cx, pose.cy)).node()]
     }
 
     fn phone_nodes(&self, t: f32) -> Vec<Node> {
@@ -479,11 +384,11 @@ impl DeviceHandoff {
         if shown <= 0.0 {
             return Vec::new();
         }
-        let mut kids = vec![dev.capture("handoff.phone.before", before, 1.0, [0.0, 0.0])];
+        let mut kids = vec![on_screen(dev, "handoff.phone.before", before, 1.0, [0.0, 0.0])];
         let mut reveal = |id: String, a: f32, crop: [f32; 4], offset: [f32; 2]| {
             if a > 0.0 {
-                let r = dev.map(before, crop);
-                kids.push(Node::group(vec![dev.capture(&id, after, 1.0, offset)]).clip(Clip { x: r[0], y: r[1], w: r[2], h: r[3], rx: 0.0 }).opacity(a).node());
+                let r = map(dev, before, crop);
+                kids.push(Node::group(vec![on_screen(dev, &id, after, 1.0, offset)]).clip(Clip { x: r[0], y: r[1], w: r[2], h: r[3], rx: 0.0 }).opacity(a).node());
             }
         };
         for (i, f) in self.p.flights.iter().enumerate() {
@@ -492,7 +397,7 @@ impl DeviceHandoff {
         for (i, r) in ph.reveals.iter().enumerate() {
             reveal(format!("handoff.phone.reveal{i}"), ease_out_cubic(progress(t, r.at, 0.3)), r.crop, r.offset);
         }
-        match dev.bezel_node("handoff.phone.bezel") {
+        match dev.bezel_node("handoff.phone.bezel", 0.0, 0.0, 1.0) {
             Some(b) => kids.push(b),
             None => {
                 let [_, _, w, h] = dev.screen;
@@ -507,7 +412,7 @@ impl DeviceHandoff {
 
     fn phone_canvas(&self, crop: [f32; 4]) -> [f32; 4] {
         let (dev, before, _, dest) = self.phone.as_ref().expect("flights need a phone");
-        let r = dev.map(before, crop);
+        let r = map(dev, before, crop);
         let k = dest[2] / dev.frame[0];
         [dest[0] + r[0] * k, dest[1] + r[1] * k, r[2] * k, r[3] * k]
     }
@@ -522,7 +427,7 @@ impl DeviceHandoff {
             let pose = self.pose(f.at);
             let s = pose.scale * self.unit();
             let m = &self.flight_media[i];
-            let local = self.watch.map(m, f.from_crop);
+            let local = map(&self.watch, m, f.from_crop);
             let [fw, fh] = self.watch.frame;
             let src = [pose.cx + (local[0] - fw / 2.0) * s, pose.cy + (local[1] - fh / 2.0) * s, local[2] * s, local[3] * s];
             let row = self.phone_canvas(f.to_crop);
@@ -546,20 +451,9 @@ impl DeviceHandoff {
                 continue;
             }
             let px = w / f.from_crop[2];
-            let img = ImageNode {
-                id: format!("handoff.chip{i}.image"),
-                role: Role::Capture,
-                media: m.name.clone(),
-                x: -w / 2.0 - f.from_crop[0] * px,
-                y: -h / 2.0 - f.from_crop[1] * px,
-                w: m.w * px,
-                h: m.h * px,
-                opacity: 1.0,
-                mips: false,
-                video_start: None,
-            };
+            let img = m.shot.at(&format!("handoff.chip{i}.image"), -w / 2.0 - f.from_crop[0] * px, -h / 2.0 - f.from_crop[1] * px, px, 1.0);
             let rx = 14.0;
-            let body = Node::group(vec![img.into()]).clip(Clip { x: -w / 2.0, y: -h / 2.0, w, h, rx }).node();
+            let body = Node::group(vec![img]).clip(Clip { x: -w / 2.0, y: -h / 2.0, w, h, rx }).node();
             let edge = RectNode::new(format!("handoff.chip{i}.edge"), Role::Centerpiece, -w / 2.0, -h / 2.0, w, h).stroke(Stroke::solid(self.accent, 3.0)).rx(rx);
             let tr = Affine::translate(cxp, cyp).then(Affine::scale(swell * bounce, swell * bounce));
             v.push(Node::group(vec![body, edge.into()]).opacity(alpha).transform(tr).node());
